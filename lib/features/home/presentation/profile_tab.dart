@@ -30,6 +30,7 @@ import '../../../core/widgets/avatars/avatar_picker_sheet.dart';
 import '../../../core/widgets/avatars/giggre_avatar.dart';
 import '../../../core/widgets/avatars/giggre_avatar_art.dart';
 import '../../../core/widgets/entrance_animation.dart';
+import '../../../core/widgets/confirm_modal.dart';
 import '../../gig_worker/presentation/gig_history_screen.dart';
 import '../../gig_worker/presentation/worker_ratings_screen.dart';
 import '../../gig_worker/presentation/worker_settings_screen.dart';
@@ -764,54 +765,14 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Future<void> _confirmLogout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(ctx).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-        actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _kRed.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.logout_rounded, color: _kRed, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Log out?',
-              style: TextStyle(
-                color: Theme.of(ctx).colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-              ),
-            ),
-          ],
-        ),
-        content: const Text(
-          "You'll need to sign in again to access your account.",
-          style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: kSub)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Log Out',
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-        ],
-      ),
+    final confirm = await showConfirmModal(
+      context,
+      icon: Icons.logout_rounded,
+      color: _kRed,
+      title: 'Log out?',
+      message: "You'll need to sign in again to use your account. Your gigs, messages and earnings stay saved.",
+      confirmLabel: 'Log out',
+      cancelLabel: 'Stay logged in',
     );
     if (confirm == true && mounted) {
       widget.onLogout?.call();

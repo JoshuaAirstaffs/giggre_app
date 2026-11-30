@@ -28,6 +28,7 @@ import '../../../../core/utils/country_check.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/gig_area.dart';
 import '../../../../core/utils/gig_route.dart';
+import '../../../../core/utils/location_fallback.dart';
 import '../../../../core/services/display_currency.dart';
 import '../../../../core/utils/distance_units.dart';
 import '../../../gig_host/presentation/widgets/gig_images_picker.dart';
@@ -2759,12 +2760,8 @@ class _GigMapSectionState extends State<GigMapSection> {
         }
       }
 
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
+      // Falls back to the last known position when a fresh fix is slow.
+      final pos = await currentPositionOrLastKnown();
       if (!mounted) return;
       final loc = LatLng(pos.latitude, pos.longitude);
       setState(() => _myLocation = loc);

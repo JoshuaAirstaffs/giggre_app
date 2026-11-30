@@ -1,4 +1,5 @@
 import '../../../core/widgets/keep_alive.dart';
+import '../../../core/utils/location_fallback.dart';
 import '../../../core/widgets/unverified_limit_progress.dart';
 import 'dart:async';
 import 'package:giggre_app/core/services/unverified_limit.dart';
@@ -1276,11 +1277,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
           perm == LocationPermission.deniedForever) {
         return;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final pos = await currentPositionOrLastKnown();
       await FirebaseFirestore.instance.collection('users').doc(uid).update({
         'location': GeoPoint(pos.latitude, pos.longitude),
       });

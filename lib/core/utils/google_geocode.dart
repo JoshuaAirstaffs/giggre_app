@@ -187,3 +187,32 @@ double _metersBetween(double lat1, double lng1, double lat2, double lng2) {
   final y = rad(lat2 - lat1);
   return r * math.sqrt(x * x + y * y);
 }
+
+/// Just the 2-letter country code of a point (e.g. "PH"), via Google's
+/// Geocoding API with `result_type=country` — one cheap call, no street
+/// lookup and no Places search. Null on any failure.
+Future<String?> googleCountryCode(double lat, double lng) async {
+  try {
+    final uri = Uri.https('maps.googleapis.com', '/maps/api/geocode/json', {
+      'latlng': '$lat,$lng',
+      'result_type': 'country',
+      'key': kGoogleMapsApiKey,
+    });
+    final res = await http.get(uri).timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (data['status'] != 'OK') return null;
+    for (final r in (data['results'] as List? ?? const [])) {
+      for (final c in ((r as Map)['address_components'] as List? ?? const [])) {
+        final m = c as Map;
+        if (((m['types'] as List?) ?? const []).contains('country')) {
+          final code = (m['short_name'] as String?)?.trim().toUpperCase();
+          if (code != null && code.length == 2) return code;
+        }
+      }
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}

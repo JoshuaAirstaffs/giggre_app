@@ -1,4 +1,5 @@
 import '../../../widgets/content_carousel.dart';
+import '../../../core/utils/location_fallback.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
@@ -504,11 +505,7 @@ class _WorkersOnlineCardState extends State<_WorkersOnlineCard> {
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever)
         return;
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final pos = await currentPositionOrLastKnown();
       if (!mounted) return;
       setState(() {
         _myLocation = LatLng(pos.latitude, pos.longitude);
@@ -1697,11 +1694,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
         }
       }
 
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final pos = await currentPositionOrLastKnown();
       if (!mounted) return;
       final loc = LatLng(pos.latitude, pos.longitude);
       setState(() {

@@ -5,11 +5,19 @@ import 'package:http/http.dart' as http;
 
 import 'google_geocode.dart';
 
-// Reverse-geocodes a coordinate via Nominatim to find its 2-letter country
-// code. Works on every platform including web, unlike the `geocoding` plugin
-// (which has no web implementation and silently fails there).
-// Returns null if the lookup fails for any reason.
+// A coordinate's 2-letter country code. Google first (cheap country-only
+// lookup, google_geocode.dart), then Nominatim — which rate-limits and blocks
+// busy networks — then the phone's own geocoder (not on web).
+// Returns null if every lookup fails.
 Future<String?> countryCodeFromCoordinates(double lat, double lng) async {
+  final google = await googleCountryCode(lat, lng);
+  if (google != null) return google;
+  final osm = await _countryFromNominatim(lat, lng);
+  if (osm != null) return osm;
+  return (await _placeFromDevice(lat, lng))?.parts['countryCode'];
+}
+
+Future<String?> _countryFromNominatim(double lat, double lng) async {
   try {
     final uri = Uri.parse('https://nominatim.openstreetmap.org/reverse').replace(
       queryParameters: {

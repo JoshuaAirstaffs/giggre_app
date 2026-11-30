@@ -25,6 +25,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 // readable by that worker, the gig's host and admins (storage.rules), and
 // deleted after 60 days by cleanupDeliveryPhotos (functions/src).
 
+/// TEMPORARY: debug builds skip the delivery photo step, so delivery gigs
+/// can be tested on the iOS Simulator (no camera). Release builds (TestFlight,
+/// App Store, Play) always require the photos. Set to false to test the photo
+/// step in a debug build on a real phone.
+const bool kSkipDeliveryPhotosInDebug = false;
+
+bool get deliveryPhotosRequired => !(kDebugMode && kSkipDeliveryPhotosInDebug);
+
 enum DeliveryPhotoKind { pickup, dropoff }
 
 extension DeliveryPhotoKindFields on DeliveryPhotoKind {
