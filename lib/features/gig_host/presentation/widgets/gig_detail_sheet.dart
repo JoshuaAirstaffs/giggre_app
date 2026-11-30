@@ -15,12 +15,19 @@ import 'package:latlong2/latlong.dart' as ll;
 import 'package:provider/provider.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/services/gms_availability.dart';
+import '../../../gig_shared/route_pins.dart';
+import '../../../gig_shared/delivery_payment.dart';
+import '../../../gig_shared/gig_description_block.dart';
+import '../../../../core/widgets/payment_confirm_modal.dart';
+import 'delivery_photos_card.dart';
 import 'package:giggre_app/features/call/call_user_action.dart';
 import 'package:giggre_app/features/chat/gig_chat_action.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/map_style.dart';
 import '../../../../core/utils/cancellation_request.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/gig_route.dart';
+import '../../../../core/utils/gig_area.dart';
 import '../../../../core/utils/worker_active_gig.dart';
 import '../../models/gig_template_model.dart';
 import '../../models/worker_slot_model.dart';
@@ -64,6 +71,8 @@ class GigDetailSheet extends StatefulWidget {
 
 class _GigDetailSheetState extends State<GigDetailSheet> {
   Map<String, dynamic>? _data;
+  /// What the host wrote about the job, shown on every layout of this sheet.
+  String get _description => (_data?['description'] as String? ?? '').trim();
   StreamSubscription? _gigSub;
   bool _cancelledHandled = false;
   // Firestore's snapshots() always fires once immediately with the current
@@ -264,6 +273,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                     Positioned.fill(
                       child: _GigTrackingMap(
                         gigLocation: gigLocation,
+                        dropoffLocation: _dropoffLatLng(liveData),
+                        toDropoff: _onDeliveryLeg(liveData),
                         workerLocation: liveWorkerLocation,
                         workerId: (liveWorkerId?.isNotEmpty ?? false)
                             ? liveWorkerId
@@ -467,6 +478,48 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
     );
   }
 
+  /// Receiver-pays delivery: the host approves the delivery from anywhere
+  /// (status 'payment' + paymentInitiatedAt, which is what awards the
+  /// worker's Gig Points) without a payment code. The worker then taps
+  /// "Cash received" once the receiver pays them (working_ui.dart).
+  Future<void> _confirmReceiverPaysDelivery({
+    required DocumentReference<Map<String, dynamic>> ref,
+    required String? workerId,
+    required String workerName,
+    required double amount,
+    required String currencyCode,
+    required DeliveryPayment payment,
+  }) async {
+    final money = CurrencyFormatter.format(amount, currencyCode);
+    final ok = await showConfirmDeliveryModal(
+      context,
+      payerName: payment.payerLabel,
+      workerName: workerName,
+      amountText: money,
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await Future.wait([
+        ref.update({
+          'status': 'payment',
+          'paymentMethod': 'cash',
+          'paidBy': 'receiver',
+          'paymentInitiatedAt': FieldValue.serverTimestamp(),
+          'finalAmount': amount,
+        }),
+        if (workerId != null && workerId.isNotEmpty)
+          FirebaseFirestore.instance.collection('users').doc(workerId).update({'slot': 'AVAILABLE'}),
+      ]);
+    } catch (e) {
+      debugPrint('[GigDetailSheet] confirm receiver-pays delivery failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't confirm the delivery. Please try again.")),
+        );
+      }
+    }
+  }
+
   Future<void> _confirmCompleted() async {
     final data = _data;
     if (data == null) return;
@@ -490,6 +543,21 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         (payType == 'hourly' && hourlyRate != null && durationSeconds != null)
         ? hourlyPayAmount(hourlyRate, durationSeconds)
         : budget;
+
+    // Receiver pays on delivery: no code — the host just confirms the
+    // delivery; the worker then confirms the receiver's cash themselves.
+    final delivery = DeliveryPayment.fromData(data);
+    if (GigDropoff.fromData(data) != null && delivery.receiverPays) {
+      await _confirmReceiverPaysDelivery(
+        ref: db.collection(_collection).doc(widget.gigId),
+        workerId: workerId,
+        workerName: workerName,
+        amount: payableAmount,
+        currencyCode: currencyCode,
+        payment: delivery,
+      );
+      return;
+    }
 
     String? paymentCode;
     final confirmation = await PaymentSelectionSheet.show(
@@ -677,6 +745,19 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             worker.durationSeconds != null)
         ? hourlyPayAmount(hourlyRate, worker.durationSeconds!)
         : worker.rate;
+
+    final delivery = DeliveryPayment.fromData(gigData);
+    if (GigDropoff.fromData(gigData) != null && delivery.receiverPays) {
+      await _confirmReceiverPaysDelivery(
+        ref: slotRef,
+        workerId: worker.workerId,
+        workerName: worker.workerName,
+        amount: payableAmount,
+        currencyCode: worker.currencyCode,
+        payment: delivery,
+      );
+      return;
+    }
 
     String? paymentCode;
     final confirmation = await PaymentSelectionSheet.show(
@@ -1724,18 +1805,26 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         ? 'Searching for worker…'
         : (workerName.isNotEmpty ? workerName : 'Worker');
     final hostStep = gigStepFromStatus(progressStatus);
+    final isDeliveryGig = GigDropoff.fromData(data) != null;
     final hostStepIndex = GigStep.values.indexOf(hostStep);
     final hostCopy = isSearching
         ? const GigStepCopy(
             'Finding the best nearby worker',
             "Hold tight — you’ll be notified the moment someone accepts.",
           )
-        : hostInstructionFor(
-            hostStep,
-            workerName: resolvedWorkerName,
-            amount: budget,
-            currencyCode: currencyCode,
-          );
+        : _receiverPaysCopy(
+                hostStep,
+                isDeliveryGig ? DeliveryPayment.fromData(data) : null,
+                resolvedWorkerName,
+                CurrencyFormatter.format(payableAmount, currencyCode),
+              ) ??
+              hostInstructionFor(
+                hostStep,
+                workerName: resolvedWorkerName,
+                amount: budget,
+                currencyCode: currencyCode,
+                delivery: isDeliveryGig,
+              );
     final showCancelGig = ![
       'completed',
       'cancelled',
@@ -1762,7 +1851,11 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
       final topInset = MediaQuery.of(context).padding.top;
       final statusLabel = isSearching
           ? 'Searching for worker…'
-          : _hostStatusChipLabel(hostStep, resolvedWorkerName);
+          : _hostStatusChipLabel(
+              hostStep,
+              resolvedWorkerName,
+              delivery: isDeliveryGig,
+            );
 
       final contentColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1783,9 +1876,17 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                 showGigComplete: isTaskComplete,
                 onGigComplete: _confirmCompleted,
                 accent: kHostAccent,
-                stepLabels: kStepLabelsHost,
+                stepLabels: isDeliveryGig
+                    ? kStepLabelsHostDelivery
+                    : kStepLabelsHost,
               ),
             ),
+            if (isDeliveryGig)
+              DeliveryPhotosCard(
+                collection: _collection,
+                gigId: widget.gigId,
+                margin: const EdgeInsets.only(top: 12),
+              ),
             if (isWorking && workStartedAt != null) ...[
               const SizedBox(height: 10),
               Container(
@@ -1990,6 +2091,10 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                     ],
                   ),
                 ],
+                if (_description.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
+                ],
                 // Worker profile only shown after acceptance — not during dispatch.
                 if (workerId.isNotEmpty && !isSearching) ...[
                   const SizedBox(height: 14),
@@ -2057,6 +2162,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
               child: _buildMapArea(
                 liveMap: _GigTrackingMap(
                   gigLocation: gigLocation,
+                  dropoffLocation: _dropoffLatLng(data),
+                  toDropoff: _onDeliveryLeg(data),
                   workerLocation: workerLocation,
                   workerId: workerId.isNotEmpty ? workerId : null,
                   workerName: resolvedWorkerName,
@@ -2203,6 +2310,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
       final contentColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (GigDropoff.fromData(data) != null)
+            DeliveryPhotosCard(collection: _collection, gigId: widget.gigId),
           // ── Gig info — same "title + status dot" / info-grid layout
           // as the static (else) branch below, so multi-worker gigs
           // read the same as Open/Offered while active. _MultiWorkerSection
@@ -2328,10 +2437,26 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             const SizedBox(height: 14),
             _InfoGridCell(
               icon: Icons.location_on_outlined,
-              label: 'LOCATION',
+              label: GigDropoff.fromData(_data) != null ? 'PICK-UP' : 'LOCATION',
               isDark: isDark,
               value: dedupedAddress(address),
             ),
+          ],
+          // Delivery / errand gig: where it goes.
+          if (GigDropoff.fromData(_data) case final drop?) ...[
+            const SizedBox(height: 14),
+            _InfoGridCell(
+              icon: Icons.flag_rounded,
+              label: drop.distanceKm != null
+                  ? 'DROP-OFF · ${drop.distanceKm!.toStringAsFixed(1)} KM'
+                  : 'DROP-OFF',
+              isDark: isDark,
+              value: addressOrPlace(drop.address, drop.place).isNotEmpty ? dedupedAddress(addressOrPlace(drop.address, drop.place)) : '—',
+            ),
+          ],
+          if (_description.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
           ],
           // Photos the host attached when posting
           if (((_data?['images'] as List?) ?? const []).isNotEmpty) ...[
@@ -2452,6 +2577,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             onMarkPaid: _confirmWorkerSlotCompleted,
             onRequestCancellation: _requestWorkerSlotCancellation,
             buildMapArea: _buildMapArea,
+            isDelivery: GigDropoff.fromData(data) != null,
+            dropoffLocation: _dropoffLatLng(data),
             showEmbeddedMap: gigLocation == null,
             selectedWorkerId: _selectedMultiWorkerId,
             onSelectWorker: _toggleMultiWorkerSelection,
@@ -2554,6 +2681,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                       : null;
                   return _MultiWorkerTrackingMap(
                     gigLocation: gigLocation,
+                    dropoffLocation: _dropoffLatLng(data),
                     workers: liveWorkers,
                     selectedWorkerId: effectiveSelectedId,
                     onWorkerTap: _toggleMultiWorkerSelection,
@@ -2724,6 +2852,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                 child: _buildMapArea(
                   liveMap: _GigTrackingMap(
                     gigLocation: gigLocation,
+                    dropoffLocation: _dropoffLatLng(data),
                     workerLocation: null,
                     workerId: workerId.isNotEmpty ? workerId : null,
                     workerName: workerName.isNotEmpty ? workerName : 'Worker',
@@ -2763,8 +2892,44 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                 ),
               ],
             ),
+            // Delivery / errand gig: the drop-off under the pick-up.
+            if (GigDropoff.fromData(_data) case final drop?) ...[
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.flag_rounded,
+                    size: 16,
+                    color: activeGigTextMuted(isDark),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Drop-off: ${addressOrPlace(drop.address, drop.place).isNotEmpty ? dedupedAddress(addressOrPlace(drop.address, drop.place)) : '—'}',
+                      style: TextStyle(
+                        color: activeGigTextSecondary(isDark),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
           ],
+
+          // ── Description ─────────────────────────────────────────
+          if (_description.isNotEmpty) ...[
+            GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
+            const SizedBox(height: 16),
+          ],
+
+          // ── Delivery photos (pick-up → drop-off gigs; hidden until the
+          // worker takes the first one) ───────────────────────────────────
+          if (GigDropoff.fromData(_data) != null)
+            DeliveryPhotosCard(collection: _collection, gigId: widget.gigId),
 
           // ── Applicants (open gig waiting for host to pick a worker) ──────
           if (acceptingMoreSlots) ...[
@@ -3218,8 +3383,44 @@ Future<BitmapDescriptor> _drawWorkerAvatarMarker({
 // ─────────────────────────────────────────────────────────────────────────────
 //  Map showing gig location pin + live worker pin
 // ─────────────────────────────────────────────────────────────────────────────
+/// The drop-off of a delivery gig doc as a map point, or null.
+LatLng? _dropoffLatLng(Map<String, dynamic>? data) {
+  final d = GigDropoff.fromData(data);
+  return d == null ? null : LatLng(d.location.latitude, d.location.longitude);
+}
+
+/// Whether the worker on this doc is on the delivery leg (picked up).
+bool _onDeliveryLeg(Map<String, dynamic>? data) {
+  final status = data?['status'] as String? ?? '';
+  final s = status == 'cancellation_requested'
+      ? (data?['lastProgressStatus'] as String? ?? '')
+      : status;
+  return s == 'working';
+}
+
+/// Box / flag pin for the OSM fallback map, tip on the point.
+fm.Marker _osmRoutePin(LatLng at, RoutePin pin, {bool faded = false}) =>
+    fm.Marker(
+      point: ll.LatLng(at.latitude, at.longitude),
+      width: kRoutePinWidth,
+      height: kRoutePinHeight,
+      alignment: Alignment.topCenter,
+      child: RoutePinMarker(pin: pin, faded: faded),
+    );
+
+/// Loads the box / flag pin icons for Google Maps, then calls [done].
+void _loadRoutePins(void Function(BitmapDescriptor pickup, BitmapDescriptor dropoff) done) {
+  Future.wait([routePinIcon(RoutePin.pickup), routePinIcon(RoutePin.dropoff)])
+      .then((icons) => done(icons[0], icons[1]));
+}
+
 class _GigTrackingMap extends StatefulWidget {
   final LatLng gigLocation;
+  // Delivery gigs: the drop-off, shown with its own pin on every leg.
+  // [toDropoff] once the worker has picked up — the route then leads there
+  // and the pick-up pin (gigLocation) fades.
+  final LatLng? dropoffLocation;
+  final bool toDropoff;
   final LatLng? workerLocation;
   final String? workerId;
   final String workerName;
@@ -3230,6 +3431,8 @@ class _GigTrackingMap extends StatefulWidget {
 
   const _GigTrackingMap({
     required this.gigLocation,
+    this.dropoffLocation,
+    this.toDropoff = false,
     this.workerLocation,
     this.workerId,
     this.workerName = 'Worker',
@@ -3250,6 +3453,9 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
   BitmapDescriptor? _workerIcon;
   String? _workerPhotoUrl;
   String? _iconBuiltForWorkerId;
+  // Box / flag pins on delivery gigs (route_pins.dart).
+  BitmapDescriptor? _pickupIcon;
+  BitmapDescriptor? _dropoffIcon;
 
   @override
   void initState() {
@@ -3261,6 +3467,9 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
       _fetchRoute();
     }
     _loadWorkerIcon();
+    _loadRoutePins((p, d) {
+      if (mounted) setState(() { _pickupIcon = p; _dropoffIcon = d; });
+    });
   }
 
   @override
@@ -3273,7 +3482,8 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
       _animateToCenter();
     }
     if (widget.workerLocation != null &&
-        widget.workerLocation != oldWidget.workerLocation) {
+        (widget.workerLocation != oldWidget.workerLocation ||
+            widget.toDropoff != oldWidget.toDropoff)) {
       _fetchRoute();
     }
     if (widget.workerId != oldWidget.workerId) {
@@ -3310,7 +3520,7 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
   Future<void> _fetchRoute({int attempt = 0}) async {
     final worker = widget.workerLocation;
     if (worker == null) return;
-    final gig = widget.gigLocation;
+    final gig = _routeTarget;
     try {
       final url = Uri.parse(
         'https://router.project-osrm.org/route/v1/driving/'
@@ -3349,6 +3559,12 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
     }
   }
 
+  /// Where the worker is heading: the drop-off once picked up, else the gig.
+  LatLng get _routeTarget =>
+      widget.toDropoff && widget.dropoffLocation != null
+          ? widget.dropoffLocation!
+          : widget.gigLocation;
+
   void _animateToCenter() {
     final worker = widget.workerLocation;
     if (worker == null) {
@@ -3368,10 +3584,12 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
 
     // Both the worker and destination are known — fit the camera so both
     // stay in view instead of a fixed zoom that may crop one of them out.
-    final swLat = min(widget.gigLocation.latitude, worker.latitude);
-    final swLng = min(widget.gigLocation.longitude, worker.longitude);
-    final neLat = max(widget.gigLocation.latitude, worker.latitude);
-    final neLng = max(widget.gigLocation.longitude, worker.longitude);
+    // Delivery gigs keep the drop-off in view too.
+    final drop = widget.dropoffLocation;
+    final swLat = [widget.gigLocation.latitude, worker.latitude, if (drop != null) drop.latitude].reduce(min);
+    final swLng = [widget.gigLocation.longitude, worker.longitude, if (drop != null) drop.longitude].reduce(min);
+    final neLat = [widget.gigLocation.latitude, worker.latitude, if (drop != null) drop.latitude].reduce(max);
+    final neLng = [widget.gigLocation.longitude, worker.longitude, if (drop != null) drop.longitude].reduce(max);
 
     if (_useGoogleMaps) {
       _googleMapController?.animateCamera(
@@ -3407,12 +3625,29 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
   }
 
   Set<Marker> _buildGoogleMarkers() {
+    final drop = widget.dropoffLocation;
     return {
       Marker(
         markerId: const MarkerId('gig_location'),
         position: widget.gigLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        icon: drop != null && _pickupIcon != null
+            ? _pickupIcon!
+            : BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        anchor: const Offset(0.5, 1),
+        alpha: drop != null && widget.toDropoff ? 0.45 : 1,
+        infoWindow: drop == null
+            ? InfoWindow.noText
+            : InfoWindow(title: widget.toDropoff ? 'Pick-up (done)' : 'Pick-up'),
       ),
+      if (drop != null)
+        Marker(
+          markerId: const MarkerId('dropoff_location'),
+          position: drop,
+          icon: _dropoffIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          anchor: const Offset(0.5, 1),
+          infoWindow: const InfoWindow(title: 'Drop-off'),
+        ),
       if (widget.workerLocation != null)
         Marker(
           markerId: const MarkerId('worker_location'),
@@ -3428,7 +3663,12 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
   Widget _buildOsmMap() {
     final center = _computeCenter();
     final zoom = widget.workerLocation != null ? 14.0 : 15.0;
+    final drop = widget.dropoffLocation;
     final osmMarkers = <fm.Marker>[
+      if (drop != null) ...[
+        _osmRoutePin(widget.gigLocation, RoutePin.pickup, faded: widget.toDropoff),
+        _osmRoutePin(drop, RoutePin.dropoff),
+      ] else
       fm.Marker(
         point: ll.LatLng(
           widget.gigLocation.latitude,
@@ -3436,16 +3676,24 @@ class _GigTrackingMapState extends State<_GigTrackingMap> {
         ),
         width: 32,
         height: 32,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.orange,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+        child: Opacity(
+          opacity: drop != null && widget.toDropoff ? 0.45 : 1,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.orange,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+            ),
+            child: Icon(
+              drop != null ? Icons.inventory_2_rounded : Icons.work_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
           ),
-          child: const Icon(Icons.work_rounded, color: Colors.white, size: 16),
         ),
       ),
+
       if (widget.workerLocation != null)
         fm.Marker(
           point: ll.LatLng(
@@ -3914,7 +4162,40 @@ String _fmtScheduledShort(Timestamp ts) {
 // Host-perspective status chip label for the gold "Gig in Progress" header —
 // same 6-status source of truth as gigStepFromStatus, just worded for the
 // host reading about their worker instead of the worker reading about self.
-String _hostStatusChipLabel(GigStep step, String workerName) {
+/// Host copy for the end of a receiver-pays delivery, or null to use the
+/// usual hostInstructionFor copy.
+GigStepCopy? _receiverPaysCopy(
+  GigStep step,
+  DeliveryPayment? payment,
+  String workerName,
+  String money,
+) {
+  if (payment == null || !payment.receiverPays) return null;
+  switch (step) {
+    case GigStep.taskComplete:
+      return GigStepCopy(
+        'Item delivered',
+        'Check the drop-off photo, then confirm the delivery. ${payment.payerLabel} pays $workerName $money cash.',
+      );
+    case GigStep.payment:
+      return GigStepCopy(
+        'Waiting for the cash',
+        '$workerName is collecting $money from ${payment.payerLabel} and will confirm when paid.',
+      );
+    default:
+      return null;
+  }
+}
+
+String _hostStatusChipLabel(
+  GigStep step,
+  String workerName, {
+  bool delivery = false,
+}) {
+  if (delivery) {
+    final label = deliveryHostStatus(step);
+    if (label != null) return label;
+  }
   switch (step) {
     case GigStep.navigating:
       return "$workerName's on the way";
@@ -4415,7 +4696,14 @@ Color _workerStatusColor(String status) {
   }
 }
 
-String _workerStatusLabel(String status) {
+String _workerStatusLabel(String status, {bool delivery = false}) {
+  // Only the four statuses with delivery wording — gigStepFromStatus maps
+  // anything unknown (offered, in_progress…) to navigating.
+  if (delivery &&
+      const {'navigating', 'arrived', 'working', 'task_complete'}.contains(status)) {
+    final label = deliveryHostStatus(gigStepFromStatus(status));
+    if (label != null) return label;
+  }
   switch (status) {
     case 'in_progress':
       return 'Offer Waiting';
@@ -4469,6 +4757,9 @@ typedef _MapAreaBuilder =
 
 class _MultiWorkerSection extends StatefulWidget {
   final String gigId;
+  // Pick-up → drop-off gig: worker statuses read "Delivering" etc.
+  final bool isDelivery;
+  final LatLng? dropoffLocation;
   final String gigCollection;
   final String gigTitle;
   final LatLng? gigLocation;
@@ -4491,6 +4782,8 @@ class _MultiWorkerSection extends StatefulWidget {
   final ValueChanged<String>? onSelectWorker;
 
   const _MultiWorkerSection({
+    this.isDelivery = false,
+    this.dropoffLocation,
     required this.gigId,
     required this.gigCollection,
     required this.gigTitle,
@@ -4582,6 +4875,7 @@ class _MultiWorkerSectionState extends State<_MultiWorkerSection> {
                           Positioned.fill(
                             child: _MultiWorkerTrackingMap(
                               gigLocation: gigLocation,
+                              dropoffLocation: widget.dropoffLocation,
                               workers: liveWorkers,
                               selectedWorkerId: effectiveSelectedId,
                               onWorkerTap: selectWorker,
@@ -4762,6 +5056,7 @@ class _MultiWorkerSectionState extends State<_MultiWorkerSection> {
                       child: widget.buildMapArea(
                         liveMap: _MultiWorkerTrackingMap(
                           gigLocation: widget.gigLocation!,
+                          dropoffLocation: widget.dropoffLocation,
                           workers: trackableWorkers,
                           selectedWorkerId: effectiveSelectedId,
                           onWorkerTap: (id) =>
@@ -4788,6 +5083,7 @@ class _MultiWorkerSectionState extends State<_MultiWorkerSection> {
                       gigId: widget.gigId,
                       gigCollection: widget.gigCollection,
                       gigTitle: widget.gigTitle,
+                      isDelivery: widget.isDelivery,
                       isSelected: w.workerId == effectiveSelectedId,
                       isTrackable: isTrackable,
                       onTap: isTrackable
@@ -4982,6 +5278,7 @@ class _WorkerSlotCard extends StatelessWidget {
   final String gigId;
   final String gigCollection;
   final String gigTitle;
+  final bool isDelivery;
   final bool isSelected;
   final bool isTrackable;
   final VoidCallback? onTap;
@@ -4989,6 +5286,7 @@ class _WorkerSlotCard extends StatelessWidget {
   final VoidCallback onRequestCancellation;
 
   const _WorkerSlotCard({
+    this.isDelivery = false,
     super.key,
     required this.worker,
     required this.number,
@@ -5092,7 +5390,7 @@ class _WorkerSlotCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    _workerStatusLabel(worker.status),
+                    _workerStatusLabel(worker.status, delivery: isDelivery),
                     style: TextStyle(
                       color: _workerStatusColor(worker.status),
                       fontSize: 10,
@@ -5254,6 +5552,8 @@ class _WorkerSlotCard extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 class _MultiWorkerTrackingMap extends StatefulWidget {
   final LatLng gigLocation;
+  // Delivery gigs: drop-off pin alongside the pick-up (gigLocation).
+  final LatLng? dropoffLocation;
   final List<WorkerSlotModel> workers; // pre-filtered to trackable + located
   final String? selectedWorkerId;
   final ValueChanged<String> onWorkerTap;
@@ -5264,6 +5564,7 @@ class _MultiWorkerTrackingMap extends StatefulWidget {
 
   const _MultiWorkerTrackingMap({
     required this.gigLocation,
+    this.dropoffLocation,
     required this.workers,
     required this.selectedWorkerId,
     required this.onWorkerTap,
@@ -5277,6 +5578,8 @@ class _MultiWorkerTrackingMap extends StatefulWidget {
 
 class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
   GoogleMapController? _googleMapController;
+  BitmapDescriptor? _pickupIcon;
+  BitmapDescriptor? _dropoffIcon;
   bool _useGoogleMaps = true;
   final _osmController = fm.MapController();
   bool _osmMapReady = false;
@@ -5302,6 +5605,9 @@ class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
     });
     _maybeFetchRoute();
     _ensureWorkerIcons();
+    _loadRoutePins((p, d) {
+      if (mounted) setState(() { _pickupIcon = p; _dropoffIcon = d; });
+    });
   }
 
   @override
@@ -5494,8 +5800,23 @@ class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
       Marker(
         markerId: const MarkerId('gig_location'),
         position: widget.gigLocation,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        icon: widget.dropoffLocation != null && _pickupIcon != null
+            ? _pickupIcon!
+            : BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        anchor: const Offset(0.5, 1),
+        infoWindow: widget.dropoffLocation == null
+            ? InfoWindow.noText
+            : const InfoWindow(title: 'Pick-up'),
       ),
+      if (widget.dropoffLocation != null)
+        Marker(
+          markerId: const MarkerId('dropoff_location'),
+          position: widget.dropoffLocation!,
+          icon: _dropoffIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          anchor: const Offset(0.5, 1),
+          infoWindow: const InfoWindow(title: 'Drop-off'),
+        ),
       for (final w in widget.workers)
         if (w.workerLocation != null)
           Marker(
@@ -5518,6 +5839,7 @@ class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
 
   Widget _buildOsmMap() {
     final osmMarkers = <fm.Marker>[
+      if (widget.dropoffLocation == null)
       fm.Marker(
         point: ll.LatLng(
           widget.gigLocation.latitude,
@@ -5535,6 +5857,10 @@ class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
           child: const Icon(Icons.work_rounded, color: Colors.white, size: 16),
         ),
       ),
+      if (widget.dropoffLocation != null) ...[
+        _osmRoutePin(widget.gigLocation, RoutePin.pickup),
+        _osmRoutePin(widget.dropoffLocation!, RoutePin.dropoff),
+      ],
       for (final w in widget.workers)
         if (w.workerLocation != null)
           fm.Marker(

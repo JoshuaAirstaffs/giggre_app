@@ -433,11 +433,50 @@ export const onSkillRequestCreated = onDocumentCreated(
 // ── Worker progress milestones (host side) ──────────────────────────────────
 // Fires when arrivedAt / workStartedAt / workCompletedAt transitions from
 // unset to set, across all three gig collections.
-const PROGRESS_MILESTONES: Array<[field: string, title: (n: string) => string, body: (n: string, t: string) => string]> = [
+type Milestone = [field: string, title: (n: string) => string, body: (n: string, t: string) => string];
+const PROGRESS_MILESTONES: Milestone[] = [
   ["arrivedAt", (n) => `${n} Has Arrived`, (n, t) => `${n} is ready to start "${t}"`],
   ["workStartedAt", (n) => `${n} Started Working`, (n, t) => `${n} is working on "${t}"`],
   ["workCompletedAt", (n) => `${n} Completed the Task`, (n, t) => `${n} finished "${t}" and is awaiting your confirmation`],
 ];
+
+// Pick-up → drop-off gigs (gig has a dropoffLocation, see the app's
+// gig_route.dart): the same three fields mean "at the pick-up", "picked up,
+// delivering" and "delivered". On a receiver-pays delivery
+// (deliveryPayer: 'receiver') the worker confirms the receiver's cash
+// themselves, so the host also hears when that happens (paymentConfirmedAt
+// on a doc the host approved with paidBy: 'receiver').
+function deliveryMilestones(receiverPays: boolean, receiverName: string): Milestone[] {
+  const receiver = receiverName || "The receiver";
+  return [
+    ["arrivedAt", (n) => `${n} Is at the Pick-up`, (n, t) => `${n} reached the pick-up for "${t}" and is collecting the item.`],
+    ["workStartedAt", (n) => `${n} Picked Up Your Item`, (n, t) => `${n} is on the way to the drop-off with "${t}".`],
+    [
+      "workCompletedAt",
+      () => "Item Delivered!",
+      (n, t) => receiverPays
+        ? `${n} delivered "${t}". Check the drop-off photo and confirm the delivery.`
+        : `${n} delivered "${t}". Check the drop-off photo, then pay ${n}.`,
+    ],
+    ...(receiverPays
+      ? [[
+        "paymentConfirmedAt",
+        () => "Delivery Complete",
+        (n: string, t: string) => `${receiver} paid ${n} for "${t}". The gig is complete.`,
+      ] as Milestone]
+      : []),
+  ];
+}
+
+/** Which messages apply to this gig (delivery wording when it has a drop-off). */
+function milestonesFor(gig: FirebaseFirestore.DocumentData | undefined, progressDoc: FirebaseFirestore.DocumentData): Milestone[] {
+  if (!gig?.dropoffLocation) return PROGRESS_MILESTONES;
+  const receiverPays = gig.deliveryPayer === "receiver";
+  const list = deliveryMilestones(receiverPays, (gig.receiverName as string) ?? "");
+  // The "receiver paid" push only for a completion the host approved as
+  // receiver-pays (gig_detail_sheet.dart writes paidBy on that doc).
+  return list.filter(([field]) => field !== "paymentConfirmedAt" || progressDoc.paidBy === "receiver");
+}
 
 function makeWorkerProgressTrigger(collection: string) {
   return onDocumentUpdated(`${collection}/{gigId}`, async (event) => {
@@ -454,7 +493,7 @@ function makeWorkerProgressTrigger(collection: string) {
       "Your worker";
     const gigTitle = (after.title as string) ?? "your gig";
 
-    for (const [field, title, body] of PROGRESS_MILESTONES) {
+    for (const [field, title, body] of milestonesFor(after, after)) {
       if (!before[field] && after[field]) {
         await sendPushToUser(hostId, {
           title: title(workerName),
@@ -489,18 +528,20 @@ function makeWorkerProgressSlotTrigger(collection: string) {
 
       const workerName = (after.workerName as string) ?? "Your worker";
       let gigTitle = "your gig";
+      let gig: FirebaseFirestore.DocumentData | undefined;
       try {
         const gigSnap = await admin
           .firestore()
           .collection(collection)
           .doc(event.params.gigId)
           .get();
-        gigTitle = (gigSnap.data()?.title as string) ?? gigTitle;
+        gig = gigSnap.data();
+        gigTitle = (gig?.title as string) ?? gigTitle;
       } catch {
         // Best-effort — notification still fires with the generic title.
       }
 
-      for (const [field, title, body] of PROGRESS_MILESTONES) {
+      for (const [field, title, body] of milestonesFor(gig, after)) {
         if (!before[field] && after[field]) {
           await sendPushToUser(hostId, {
             title: title(workerName),
@@ -1567,6 +1608,7 @@ export {
 
 // General skills every user starts with. See functions/src/defaultSkills.ts.
 export { grantDefaultSkillsOnSignup } from "./defaultSkills";
+export { cleanupDeliveryPhotos } from "./deliveryPhotos";
 
 // Group chats. See functions/src/groupChats.ts.
 export {

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
@@ -19,14 +21,20 @@ import '../../../../core/theme/map_style.dart';
 import '../../../../core/utils/cancellation_request.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import 'gig_map_section.dart';
+import 'delivery_photo_step.dart';
+import '../../../../core/services/delivery_photo_service.dart';
 import 'worker_payment_confirm_sheet.dart';
 import '../../../../core/services/gms_availability.dart';
 import '../../../../core/widgets/gig_completion_celebration.dart';
+import '../../../../core/widgets/payment_confirm_modal.dart';
 import '../../../../core/services/rating_service.dart';
 import '../../../../core/widgets/rating_dialog.dart';
 import '../../../gig_shared/active_gig_theme.dart';
 import '../../../gig_shared/active_gig_step.dart';
 import '../../../gig_shared/active_gig_widgets.dart';
+import '../../../gig_shared/route_pins.dart';
+import '../../../gig_shared/gig_description_block.dart';
+import '../../../gig_shared/delivery_payment.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Route step model + helpers (used by _fetchRoute)
@@ -179,6 +187,13 @@ class _WorkingUIState extends State<WorkingUI> {
   // Guard: show worker payment confirmation only once
   bool _paymentConfirmShown = false;
 
+  // Who pays on a delivery gig (read once from the gig doc). Receiver pays
+  // → no payment code: the worker confirms the receiver's cash themselves.
+  DeliveryPayment? _payment;
+  bool _confirmingCash = false;
+  bool get _receiverPays =>
+      widget.gig.hasDropoff && (_payment?.receiverPays ?? false);
+
   // Stopwatch (working step)
   late final Stopwatch _stopwatch;
   late final Timer _timer;
@@ -192,6 +207,19 @@ class _WorkingUIState extends State<WorkingUI> {
 
   // Actual road route
   List<LatLng> _routePoints = [];
+
+  // Delivery / errand gigs have two legs: 'On my way' goes to the pick-up
+  // point (the gig's location), then once the job starts ('working') the
+  // map, route, distance and directions switch to the drop-off point.
+  bool get _onDeliveryLeg =>
+      widget.gig.hasDropoff && _step == GigStep.working;
+  bool get _isTravelling => _step == GigStep.navigating || _onDeliveryLeg;
+  GigMarkerData get _mapGig => _onDeliveryLeg
+      ? widget.gig.withPosition(
+          widget.gig.dropoffPosition!,
+          newAddress: widget.gig.dropoffAddress,
+        )
+      : widget.gig;
   LatLng? _lastRouteFetch;
   int? _routeEtaSeconds;
   List<_RouteStep> _routeSteps = [];
@@ -259,9 +287,21 @@ class _WorkingUIState extends State<WorkingUI> {
   Future<void> _init() async {
     await _resolveSlotRef();
     if (!mounted) return;
+    if (widget.gig.hasDropoff) {
+      try {
+        final g = await FirebaseFirestore.instance
+            .collection(widget.gigCollection)
+            .doc(widget.gig.id)
+            .get();
+        if (mounted) setState(() => _payment = DeliveryPayment.fromData(g.data()));
+      } catch (_) {}
+      if (!mounted) return;
+    }
     _listenGig();
     _startLocation();
     _restoreElapsedIfWorking();
+    // Delivery photos that didn't finish uploading last time.
+    DeliveryPhotoService.retryPending();
   }
 
   Future<void> _resolveSlotRef() async {
@@ -284,6 +324,18 @@ class _WorkingUIState extends State<WorkingUI> {
       if (!mounted || !snap.exists) return;
 
       final status = snap.data()?['status'] as String? ?? 'navigating';
+
+      // Single-worker gigs: who pays lives on this same doc — keep it live
+      // (multi-worker slot docs don't carry it; _init reads the gig doc).
+      if (widget.gig.hasDropoff &&
+          snap.data()?.containsKey(kDeliveryPayerField) == true) {
+        final pay = DeliveryPayment.fromData(snap.data());
+        if (pay.payer != _payment?.payer ||
+            pay.receiverName != _payment?.receiverName ||
+            pay.receiverPhone != _payment?.receiverPhone) {
+          setState(() => _payment = pay);
+        }
+      }
 
       if (status == 'cancelled' && !_cancelledHandled) {
         _cancelledHandled = true;
@@ -321,18 +373,34 @@ class _WorkingUIState extends State<WorkingUI> {
       if (newStep != _step ||
           isCancelPending != _cancelPending ||
           cancelRequestedByHost != _cancelRequestedByHost) {
+        final legChanged =
+            widget.gig.hasDropoff &&
+            (newStep == GigStep.working) != (_step == GigStep.working);
         setState(() {
           _step = newStep;
           _cancelPending = isCancelPending;
           _cancelRequestedByHost = cancelRequestedByHost;
+          if (legChanged) {
+            // New destination: drop the old route and fetch the next leg.
+            _routePoints = [];
+            _lastRouteFetch = null;
+          }
         });
+        final here = _workerLocation;
+        if (legChanged && _isTravelling && here != null) {
+          _lastRouteFetch = here;
+          _fetchRoute(
+            here,
+            LatLng(_mapGig.position.latitude, _mapGig.position.longitude),
+          );
+        }
       }
 
       if (newStep == GigStep.working && !_stopwatch.isRunning) {
         _stopwatch.start();
       }
 
-      if (newStep == GigStep.payment && !_paymentConfirmShown) {
+      if (newStep == GigStep.payment && !_paymentConfirmShown && !_receiverPays) {
         _paymentConfirmShown = true;
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => _showWorkerPaymentConfirm(),
@@ -354,6 +422,14 @@ class _WorkingUIState extends State<WorkingUI> {
   }
 
   // ── Location stream + geofence ────────────────────────────────────────────
+  /// "Retry" on the location warning: drop the old stream and start again.
+  Future<void> _restartLocation() async {
+    await _locationSub?.cancel();
+    _locationSub = null;
+    if (mounted) setState(() => _locationWarning = null);
+    await _startLocation();
+  }
+
   Future<void> _startLocation() async {
     try {
       bool enabled = await Geolocator.isLocationServiceEnabled();
@@ -403,10 +479,16 @@ class _WorkingUIState extends State<WorkingUI> {
             (pos) {
               if (!mounted) return;
               final loc = LatLng(pos.latitude, pos.longitude);
-              setState(() => _workerLocation = loc);
+              setState(() {
+                _workerLocation = loc;
+                // A position came through, so tracking works again — drop a
+                // warning left by an earlier one-off stream error.
+                _locationWarning = null;
+              });
               _checkGeofence(pos);
-              // Re-fetch route only when navigating and moved >30 m from last fetch
-              if (_step == GigStep.navigating) {
+              // Re-fetch route only while travelling (to the gig, or on a
+              // delivery's drop-off leg) and moved >30 m from last fetch
+              if (_isTravelling) {
                 // Persist location to Firestore so host can track worker in real-time
                 _targetRef
                     .update({
@@ -415,8 +497,8 @@ class _WorkingUIState extends State<WorkingUI> {
                     .catchError((_) {});
 
                 final gigPos = LatLng(
-                  widget.gig.position.latitude,
-                  widget.gig.position.longitude,
+                  _mapGig.position.latitude,
+                  _mapGig.position.longitude,
                 );
                 final shouldFetch =
                     _lastRouteFetch == null ||
@@ -518,23 +600,54 @@ class _WorkingUIState extends State<WorkingUI> {
     } catch (_) {}
   }
 
-  /// Save workStartedAt + set status to 'working'.
+  /// Save workStartedAt + set status to 'working'. On a delivery gig the
+  /// worker first photographs the item at the pick-up; backing out of the
+  /// camera leaves the status unchanged.
   Future<void> _startWork() async {
+    final photo = await _takeDeliveryPhoto(DeliveryPhotoKind.pickup);
+    if (widget.gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
     await _targetRef.update({
       'status': 'working',
       'workStartedAt': FieldValue.serverTimestamp(),
+      if (photo != null) ...DeliveryPhotoService.takenFields(DeliveryPhotoKind.pickup),
     });
+    if (photo != null) _uploadDeliveryPhoto(photo, DeliveryPhotoKind.pickup);
   }
 
-  /// Stop timer, save duration fields + set status to 'task_complete'.
+  /// Stop timer, save duration fields + set status to 'task_complete'. On a
+  /// delivery gig the worker first photographs the item at the drop-off.
   Future<void> _completeWork() async {
+    final photo = await _takeDeliveryPhoto(DeliveryPhotoKind.dropoff);
+    if (widget.gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
     _stopwatch.stop();
     final total = _elapsedOffset + _stopwatch.elapsed;
     await _targetRef.update({
       'status': 'task_complete',
       'durationSeconds': total.inSeconds,
       'workCompletedAt': FieldValue.serverTimestamp(),
+      if (photo != null) ...DeliveryPhotoService.takenFields(DeliveryPhotoKind.dropoff),
     });
+    if (photo != null) _uploadDeliveryPhoto(photo, DeliveryPhotoKind.dropoff);
+  }
+
+  // ── Delivery proof photos (pick-up → drop-off gigs only) ──────────────────
+  Future<File?> _takeDeliveryPhoto(DeliveryPhotoKind kind) async {
+    if (!widget.gig.hasDropoff || !deliveryPhotosRequired) return null;
+    return showDeliveryPhotoStep(context, kind: kind);
+  }
+
+  /// Fire-and-forget: the status already moved on, the photo follows.
+  void _uploadDeliveryPhoto(File photo, DeliveryPhotoKind kind) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    DeliveryPhotoService.upload(
+      file: photo,
+      progressRef: _targetRef,
+      collection: widget.gigCollection,
+      gigId: widget.gig.id,
+      workerUid: uid,
+      kind: kind,
+    );
   }
 
   // ── Cancel gig — show reason form, save to Firestore, await admin review ──
@@ -631,6 +744,48 @@ class _WorkingUIState extends State<WorkingUI> {
       slotWorkerId: _slotWorkerId,
       onConfirmed: _onPaymentConfirmed,
     );
+  }
+
+  /// Receiver-pays delivery: the host already confirmed the delivery; the
+  /// worker confirms the receiver paid them cash. Completes the gig the same
+  /// way a payment code does (earnings, Gig Points, rating).
+  Future<void> _confirmCashReceived() async {
+    final payer = _payment?.payerLabel ?? 'the receiver';
+    final snap = await _targetRef.get();
+    final amount = (snap.data()?['finalAmount'] as num?)?.toDouble() ?? widget.gig.budget;
+    if (!mounted) return;
+    final money = CurrencyFormatter.format(amount, widget.gig.currencyCode);
+    final ok = await showCashReceivedModal(
+      context,
+      payerName: payer,
+      amountText: money,
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _confirmingCash = true);
+    // Stops the stream's own "completed" path from showing the rating too.
+    _paymentConfirmShown = true;
+    try {
+      final paid = await WorkerPaymentConfirmSheet.completePayment(
+        gigCollection: widget.gigCollection,
+        gigId: widget.gig.id,
+        slotWorkerId: _slotWorkerId,
+        fallbackAmount: amount,
+        currencyCode: widget.gig.currencyCode,
+      );
+      if (!mounted || _ratingShown) return;
+      _ratingShown = true;
+      _showThankYouThenRating(paid);
+    } catch (e) {
+      debugPrint('[WorkingUI] cash received failed: $e');
+      _paymentConfirmShown = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't confirm the payment. Please try again.")),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _confirmingCash = false);
+    }
   }
 
   // Called by WorkerPaymentConfirmSheet after Firestore update succeeds.
@@ -763,11 +918,42 @@ class _WorkingUIState extends State<WorkingUI> {
   @override
   Widget build(BuildContext context) {
     final stepIndex = GigStep.values.indexOf(_step);
-    final copy = workerInstructionFor(
+    final baseCopy = workerInstructionFor(
       _step,
       amount: widget.gig.budget,
       currencyCode: widget.gig.currencyCode,
     );
+    // Delivery / errand gigs: say which point each leg is heading to.
+    final copy = !widget.gig.hasDropoff
+        ? baseCopy
+        : _step == GigStep.navigating
+        ? const GigStepCopy(
+            'Head to the pick-up point',
+            "We'll detect your arrival automatically within 40 m — no need to check in.",
+          )
+        : _step == GigStep.arrived
+        ? const GigStepCopy(
+            "You're at the pick-up point",
+            'Collect the item, then tap Start Gig to head to the drop-off.',
+          )
+        : _step == GigStep.working
+        ? GigStepCopy(
+            'Deliver to the drop-off point',
+            _receiverPays
+                ? 'Follow the map to the drop-off and hand it to ${_payment!.payerLabel}, who pays you in cash. Tap Gig Complete once it\'s handed over.'
+                : 'Follow the map to the drop-off. Tap Gig Complete once it\'s handed over.',
+          )
+        : _receiverPays && _step == GigStep.taskComplete
+        ? GigStepCopy(
+            'Delivered!',
+            'Waiting for the host to confirm the delivery. Then collect your cash from ${_payment!.payerLabel}.',
+          )
+        : _receiverPays && _step == GigStep.payment
+        ? GigStepCopy(
+            'Collect your pay',
+            'Collect your cash from ${_payment!.payerLabel}, then tap "Cash received".',
+          )
+        : baseCopy;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topInset = MediaQuery.of(context).padding.top;
 
@@ -778,27 +964,31 @@ class _WorkingUIState extends State<WorkingUI> {
           // ── Full-screen map, always underneath ──────────────────────
           Positioned.fill(
             child: _ActiveGigMapCard(
-              gig: widget.gig,
+              // Rebuilt per leg so it re-fits the camera on the new destination.
+              key: ValueKey(_onDeliveryLeg),
+              gig: _mapGig,
+              // Delivery gigs show both points the whole time; the route
+              // still leads only to the current leg's target (_mapGig).
+              pickup: widget.gig.hasDropoff ? widget.gig.position : null,
+              dropoff: widget.gig.dropoffPosition,
+              onDeliveryLeg: _onDeliveryLeg,
               workerLocation: _workerLocation,
               // Once arrived there's no more route to travel — drop the
               // polyline so the map isn't showing stale directions to a
               // place the worker is already at.
-              routePoints: _step == GigStep.navigating
-                  ? _routePoints
-                  : const [],
+              routePoints: _isTravelling ? _routePoints : const [],
               // Straight-line distance, not the OSRM driving-route distance
               // — this is what the 40m arrival geofence (_checkGeofence)
               // actually compares against, so the number shown here always
               // matches what triggers "arrived" instead of a road-distance
               // figure that can read as "already within range" while the
               // geofence (correctly) hasn't fired yet.
-              routeDistanceM:
-                  _step == GigStep.navigating && _workerLocation != null
+              routeDistanceM: _isTravelling && _workerLocation != null
                   ? Geolocator.distanceBetween(
                       _workerLocation!.latitude,
                       _workerLocation!.longitude,
-                      widget.gig.position.latitude,
-                      widget.gig.position.longitude,
+                      _mapGig.position.latitude,
+                      _mapGig.position.longitude,
                     )
                   : null,
               // Keeps the fitted route/markers centered in the strip still
@@ -924,6 +1114,25 @@ class _WorkingUIState extends State<WorkingUI> {
                                         ),
                                       ),
                                     ),
+                                    if (!_locationWarning!.contains('settings'))
+                                      TextButton(
+                                        onPressed: _restartLocation,
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          'Retry',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
                                     if (_locationWarning!.contains('settings'))
                                       TextButton(
                                         onPressed: () =>
@@ -969,6 +1178,9 @@ class _WorkingUIState extends State<WorkingUI> {
                                   !_cancelPending && _step == GigStep.working,
                               onGigComplete: _completeWork,
                               accent: kWorkerAccent,
+                              stepLabels: widget.gig.hasDropoff
+                                  ? kStepLabelsDelivery
+                                  : kStepLabels,
                             ),
                             const SizedBox(height: 16),
 
@@ -978,7 +1190,36 @@ class _WorkingUIState extends State<WorkingUI> {
                             // nothing else re-triggers it, so this button calls
                             // _showWorkerPaymentConfirm directly instead of
                             // relying on that one-shot flag.
-                            if (_step == GigStep.payment) ...[
+                            if (_step == GigStep.payment && _receiverPays) ...[
+                              SizedBox(
+                                width: double.infinity,
+                                height: 46,
+                                child: ElevatedButton.icon(
+                                  onPressed: _confirmingCash ? null : _confirmCashReceived,
+                                  icon: _confirmingCash
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                        )
+                                      : const Icon(Icons.payments_rounded, size: 20),
+                                  label: Text(
+                                    'Cash received from ${_payment!.payerLabel}',
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF22C55E),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ] else if (_step == GigStep.payment) ...[
                               SizedBox(
                                 width: double.infinity,
                                 height: 46,
@@ -1006,6 +1247,13 @@ class _WorkingUIState extends State<WorkingUI> {
                                 ),
                               ),
                               const SizedBox(height: 16),
+                            ],
+
+                            // Who to hand the item to (receiver-pays deliveries).
+                            if (_receiverPays &&
+                                _step != GigStep.completed) ...[
+                              _ReceiverCard(payment: _payment!),
+                              const SizedBox(height: 12),
                             ],
 
                             _GigHostCard(gig: widget.gig),
@@ -1059,13 +1307,21 @@ class _WorkingUIState extends State<WorkingUI> {
 // ─────────────────────────────────────────────────────────────────────────────
 class _ActiveGigMapCard extends StatefulWidget {
   final GigMarkerData gig;
+  // Delivery gigs: both points, shown with their own pins on every leg.
+  final LatLng? pickup;
+  final LatLng? dropoff;
+  final bool onDeliveryLeg;
   final LatLng? workerLocation;
   final List<LatLng> routePoints;
   final double? routeDistanceM;
   final double bottomPadding;
 
   const _ActiveGigMapCard({
+    super.key,
     required this.gig,
+    this.pickup,
+    this.dropoff,
+    this.onDeliveryLeg = false,
     required this.workerLocation,
     required this.routePoints,
     this.routeDistanceM,
@@ -1102,6 +1358,9 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
         Positioned.fill(
           child: _NavMapCore(
             gig: widget.gig,
+            pickup: widget.pickup,
+            dropoff: widget.dropoff,
+            onDeliveryLeg: widget.onDeliveryLeg,
             workerLocation: widget.workerLocation,
             routePoints: widget.routePoints,
             onDestinationTap: _openNavigation,
@@ -1117,8 +1376,16 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
           child: MapInfoChip(
             primaryLabel: 'You',
             primaryDotColor: kWorkerAccent.solid,
-            secondaryLabel: 'Gig  - - Route$distText',
-            secondaryDotColor: Colors.red,
+            secondaryLabel: widget.dropoff == null
+                ? 'Gig  - - Route$distText'
+                : widget.onDeliveryLeg
+                    ? 'Drop-off  - - Route$distText'
+                    : 'Pick-up  - - Route$distText',
+            secondaryDotColor: widget.dropoff == null
+                ? Colors.red
+                : widget.onDeliveryLeg
+                    ? _kDropoffPin
+                    : _kPickupPin,
           ),
         ),
       ],
@@ -1130,8 +1397,17 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
 //  Navigation map core — renders the Google/OSM map, always full-bleed within
 //  whatever bounds its parent gives it.
 // ─────────────────────────────────────────────────────────────────────────────
+// Delivery gig pin colors (the pins themselves: route_pins.dart).
+final _kPickupPin = RoutePin.pickup.color;
+final _kDropoffPin = RoutePin.dropoff.color;
+
 class _NavMapCore extends StatefulWidget {
   final GigMarkerData gig;
+  // Delivery gigs: pick-up and drop-off pins on every leg (null otherwise —
+  // then the single red gig pin is used as before).
+  final LatLng? pickup;
+  final LatLng? dropoff;
+  final bool onDeliveryLeg;
   final LatLng? workerLocation;
   final List<LatLng> routePoints;
   final VoidCallback? onDestinationTap;
@@ -1143,6 +1419,9 @@ class _NavMapCore extends StatefulWidget {
 
   const _NavMapCore({
     required this.gig,
+    this.pickup,
+    this.dropoff,
+    this.onDeliveryLeg = false,
     required this.workerLocation,
     required this.routePoints,
     this.onDestinationTap,
@@ -1156,6 +1435,9 @@ class _NavMapCore extends StatefulWidget {
 
 class _NavMapCoreState extends State<_NavMapCore> {
   GoogleMapController? _googleMapController;
+  // Box / flag pins for delivery gigs (route_pins.dart), drawn once.
+  BitmapDescriptor? _pickupIcon;
+  BitmapDescriptor? _dropoffIcon;
   bool _useGoogleMaps = GmsAvailability.cachedIsAvailable;
   final _osmController = fm.MapController();
   bool _osmMapReady = false;
@@ -1166,6 +1448,19 @@ class _NavMapCoreState extends State<_NavMapCore> {
     GmsAvailability.isAvailable.then((v) {
       if (mounted) setState(() => _useGoogleMaps = v);
     });
+    if (widget.dropoff != null) {
+      Future.wait([
+        routePinIcon(RoutePin.pickup),
+        routePinIcon(RoutePin.dropoff),
+      ]).then((icons) {
+        if (mounted) {
+          setState(() {
+            _pickupIcon = icons[0];
+            _dropoffIcon = icons[1];
+          });
+        }
+      });
+    }
   }
 
   @override
@@ -1213,7 +1508,11 @@ class _NavMapCoreState extends State<_NavMapCore> {
     var swLng = min(gigPos.longitude, worker.longitude);
     var neLat = max(gigPos.latitude, worker.latitude);
     var neLng = max(gigPos.longitude, worker.longitude);
-    for (final p in widget.routePoints) {
+    for (final p in [
+      ...widget.routePoints,
+      if (widget.pickup != null) widget.pickup!,
+      if (widget.dropoff != null) widget.dropoff!,
+    ]) {
       swLat = min(swLat, p.latitude);
       swLng = min(swLng, p.longitude);
       neLat = max(neLat, p.latitude);
@@ -1255,6 +1554,39 @@ class _NavMapCoreState extends State<_NavMapCore> {
       widget.gig.position.latitude,
       widget.gig.position.longitude,
     );
+    final pickup = widget.pickup, dropoff = widget.dropoff;
+    if (pickup != null && dropoff != null) {
+      return {
+        Marker(
+          markerId: const MarkerId('pickup'),
+          position: pickup,
+          icon: _pickupIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+          anchor: _pickupIcon != null ? kRoutePinAnchor : const Offset(0.5, 1),
+          // Already collected on the delivery leg — keep it, but faded.
+          alpha: widget.onDeliveryLeg ? 0.45 : 1,
+          zIndexInt: widget.onDeliveryLeg ? 0 : 1,
+          infoWindow: InfoWindow(
+            title: widget.onDeliveryLeg ? 'Pick-up (done)' : 'Pick-up',
+            snippet: widget.onDeliveryLeg ? null : 'Tap for directions',
+          ),
+        ),
+        Marker(
+          markerId: const MarkerId('dropoff'),
+          position: dropoff,
+          icon: _dropoffIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          anchor: _dropoffIcon != null ? kRoutePinAnchor : const Offset(0.5, 1),
+          zIndexInt: widget.onDeliveryLeg ? 1 : 0,
+          infoWindow: InfoWindow(
+            title: 'Drop-off',
+            snippet: widget.onDeliveryLeg
+                ? 'Tap for directions'
+                : 'Next, after the pick-up',
+          ),
+        ),
+      };
+    }
     return {
       Marker(
         markerId: const MarkerId('gig'),
@@ -1321,6 +1653,24 @@ class _NavMapCoreState extends State<_NavMapCore> {
         ),
       );
     }
+    fm.Marker pinAt(LatLng at, RoutePin pin, {required bool current, bool faded = false}) =>
+        fm.Marker(
+          point: ll.LatLng(at.latitude, at.longitude),
+          width: kRoutePinWidth,
+          height: kRoutePinHeight,
+          // Tip of the pin on the point.
+          alignment: Alignment.topCenter,
+          child: GestureDetector(
+            onTap: current ? widget.onDestinationTap : null,
+            child: RoutePinMarker(pin: pin, faded: faded),
+          ),
+        );
+    if (widget.pickup != null && widget.dropoff != null) {
+      osmMarkers.add(pinAt(widget.pickup!, RoutePin.pickup,
+          current: !widget.onDeliveryLeg, faded: widget.onDeliveryLeg));
+      osmMarkers.add(pinAt(widget.dropoff!, RoutePin.dropoff,
+          current: widget.onDeliveryLeg));
+    } else {
     osmMarkers.add(
       fm.Marker(
         point: gigPos,
@@ -1346,6 +1696,7 @@ class _NavMapCoreState extends State<_NavMapCore> {
         ),
       ),
     );
+    }
     final routePoints = widget.routePoints
         .map((p) => ll.LatLng(p.latitude, p.longitude))
         .toList();
@@ -1419,6 +1770,136 @@ class _NavMapCoreState extends State<_NavMapCore> {
         : _buildOsmMap();
 
     return mapWidget;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Receiver card — on a receiver-pays delivery, who the worker hands the item
+//  to (and collects the cash from), with Call / Text when the host gave a
+//  number.
+// ─────────────────────────────────────────────────────────────────────────────
+class _ReceiverCard extends StatelessWidget {
+  final DeliveryPayment payment;
+  const _ReceiverCard({required this.payment});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final name = payment.receiverName.isNotEmpty ? payment.receiverName : 'Receiver';
+    final phone = payment.receiverPhone;
+    final green = RoutePin.dropoff.color;
+
+    Future<void> contact(String scheme) async {
+      var opened = false;
+      try {
+        opened = await launchUrl(Uri(scheme: scheme, path: phone));
+      } catch (_) {}
+      if (opened || !context.mounted) return;
+      // No phone / messages app (e.g. the iOS Simulator, a tablet) — copy
+      // the number so it can still be used.
+      await Clipboard.setData(ClipboardData(text: phone));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            scheme == 'tel'
+                ? "This device can't make calls. $name's number was copied."
+                : "This device can't send texts. $name's number was copied.",
+          ),
+        ),
+      );
+    }
+
+    Widget action(IconData icon, String label, String scheme) => Expanded(
+      child: OutlinedButton.icon(
+        onPressed: () => contact(scheme),
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: green,
+          side: BorderSide(color: green.withValues(alpha: 0.5)),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: activeGigCardBg(isDark),
+        borderRadius: BorderRadius.circular(kActiveGigCardRadius),
+        border: Border.all(color: activeGigCardBorder(isDark)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'RECEIVER',
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+              color: activeGigTextMuted(isDark),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Pays you in cash at the drop-off',
+            style: TextStyle(fontSize: 11, color: activeGigTextMuted(isDark)),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: green.withValues(alpha: 0.12),
+                child: Icon(Icons.person_rounded, color: green),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: activeGigTextPrimary(isDark),
+                      ),
+                    ),
+                    if (phone.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        phone,
+                        style: TextStyle(fontSize: 12.5, color: activeGigTextSecondary(isDark)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (phone.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                action(Icons.call_rounded, 'Call', 'tel'),
+                const SizedBox(width: 10),
+                action(Icons.sms_rounded, 'Text', 'sms'),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Text(
+              'No number given. Message the host if you can\'t find them.',
+              style: TextStyle(fontSize: 12, color: activeGigTextMuted(isDark)),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -1552,6 +2033,14 @@ class _GigHostCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+          // The job itself — what the host asked for.
+          if (gig.description.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            GigDescriptionBlock(
+              text: gig.description.trim(),
+              accent: kWorkerAccent.solid,
             ),
           ],
           const SizedBox(height: 14),

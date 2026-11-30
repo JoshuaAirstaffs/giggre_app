@@ -35,6 +35,91 @@ class WorkerPaymentConfirmSheet extends StatefulWidget {
     this.onConfirmed,
   });
 
+  /// Marks this worker's gig (or slot) completed and adds the pay to their
+  /// earnings — after the payment code checks out, or when the worker
+  /// confirms a receiver's cash on a receiver-pays delivery (working_ui.dart).
+  /// Returns the amount paid. Safe to call twice (no-op once completed).
+  static Future<double> completePayment({
+    required String gigCollection,
+    required String gigId,
+    required String? slotWorkerId,
+    required double fallbackAmount,
+    required String currencyCode,
+  }) async {
+    final db = FirebaseFirestore.instance;
+    final gigRef = db.collection(gigCollection).doc(gigId);
+    final slotId = slotWorkerId;
+    final targetRef = slotId == null
+        ? gigRef
+        : gigRef.collection('workers').doc(slotId);
+    final workerId = FirebaseAuth.instance.currentUser!.uid;
+    final workerRef = db.collection('users').doc(workerId);
+    final currentWeek = EarningsService.currentWeekLabel();
+    var paidAmount = fallbackAmount;
+
+    await db.runTransaction((tx) async {
+      // Firestore transactions require every read before any write in the
+      // same transaction — gather all reads first (idempotency guard, and
+      // the gig doc for multi-worker slot bookkeeping) before issuing any
+      // tx.update. incrementInTransaction's own read (workerRef) also
+      // happens here, still ahead of every write below.
+      final targetSnap = await tx.get(targetRef);
+      if (targetSnap.data()?['status'] == 'completed') return;
+
+      final gigSnap = slotId != null ? await tx.get(gigRef) : null;
+
+      // `finalAmount` is what the host's payment flow actually confirmed
+      // (hourly-computed, flat, or manually adjusted) — pay exactly that,
+      // never the estimate this screen was originally constructed with.
+      // `adjustedAmount` is a fallback for a code generated before
+      // `finalAmount` existed.
+      final targetData = targetSnap.data();
+      final finalAmount =
+          (targetData?['finalAmount'] as num?)?.toDouble() ??
+          (targetData?['adjustedAmount'] as num?)?.toDouble();
+      paidAmount = finalAmount ?? fallbackAmount;
+      await EarningsService.incrementInTransaction(
+        tx: tx,
+        workerRef: workerRef,
+        budget: paidAmount,
+        currencyCode: currencyCode,
+        currentWeek: currentWeek,
+      );
+
+      tx.update(targetRef, {
+        'status': 'completed',
+        'completedAt': FieldValue.serverTimestamp(),
+        'paymentConfirmedAt': FieldValue.serverTimestamp(),
+        'paymentConfirmedBy': 'worker',
+      });
+
+      if (gigSnap != null) {
+        final gigData = gigSnap.data() ?? {};
+        final slots = (gigData['workerSlots'] as num?)?.toInt() ?? 1;
+        final filled = (gigData['filledSlotCount'] as num?)?.toInt() ?? 0;
+        final slotsClosed = gigData['slotsClosed'] == true;
+        final completed =
+            ((gigData['slotsCompleted'] as num?)?.toInt() ?? 0) + 1;
+        // Every currently-filled slot is done once completed reaches
+        // filled (not workerSlots) — a partially filled gig never
+        // reaches workerSlots on its own. But only auto-complete it
+        // outright when there's no open slot left to ask about: either
+        // every slot got filled, or the host already closed the rest
+        // themselves. Otherwise leave status alone and let
+        // gig_detail_sheet.dart's decision banner ask the host whether
+        // to mark it complete or keep looking, rather than silently
+        // deciding for them.
+        final allFilledDone = completed >= filled;
+        final noOpenSlotLeft = filled >= slots || slotsClosed;
+        tx.update(gigRef, {
+          'slotsCompleted': completed,
+          if (allFilledDone && noOpenSlotLeft) 'status': 'completed',
+        });
+      }
+    });
+    return paidAmount;
+  }
+
   static Future<void> show({
     required BuildContext context,
     required String gigId,
@@ -162,71 +247,13 @@ class _WorkerPaymentConfirmSheetState extends State<WorkerPaymentConfirmSheet> {
         return;
       }
 
-      final workerId = FirebaseAuth.instance.currentUser!.uid;
-      final workerRef = db.collection('users').doc(workerId);
-      final currentWeek = EarningsService.currentWeekLabel();
-      var paidAmount = _displayAmount;
-
-      await db.runTransaction((tx) async {
-        // Firestore transactions require every read before any write in the
-        // same transaction — gather all reads first (idempotency guard, and
-        // the gig doc for multi-worker slot bookkeeping) before issuing any
-        // tx.update. incrementInTransaction's own read (workerRef) also
-        // happens here, still ahead of every write below.
-        final targetSnap = await tx.get(targetRef);
-        if (targetSnap.data()?['status'] == 'completed') return;
-
-        final gigSnap = slotId != null ? await tx.get(gigRef) : null;
-
-        // `finalAmount` is what the host's payment flow actually confirmed
-        // (hourly-computed, flat, or manually adjusted) — pay exactly that,
-        // never the estimate this screen was originally constructed with.
-        // `adjustedAmount` is a fallback for a code generated before
-        // `finalAmount` existed.
-        final targetData = targetSnap.data();
-        final finalAmount =
-            (targetData?['finalAmount'] as num?)?.toDouble() ??
-            (targetData?['adjustedAmount'] as num?)?.toDouble();
-        paidAmount = finalAmount ?? widget.budget;
-        await EarningsService.incrementInTransaction(
-          tx: tx,
-          workerRef: workerRef,
-          budget: paidAmount,
-          currencyCode: widget.currencyCode,
-          currentWeek: currentWeek,
-        );
-
-        tx.update(targetRef, {
-          'status': 'completed',
-          'completedAt': FieldValue.serverTimestamp(),
-          'paymentConfirmedAt': FieldValue.serverTimestamp(),
-          'paymentConfirmedBy': 'worker',
-        });
-
-        if (gigSnap != null) {
-          final gigData = gigSnap.data() ?? {};
-          final slots = (gigData['workerSlots'] as num?)?.toInt() ?? 1;
-          final filled = (gigData['filledSlotCount'] as num?)?.toInt() ?? 0;
-          final slotsClosed = gigData['slotsClosed'] == true;
-          final completed =
-              ((gigData['slotsCompleted'] as num?)?.toInt() ?? 0) + 1;
-          // Every currently-filled slot is done once completed reaches
-          // filled (not workerSlots) — a partially filled gig never
-          // reaches workerSlots on its own. But only auto-complete it
-          // outright when there's no open slot left to ask about: either
-          // every slot got filled, or the host already closed the rest
-          // themselves. Otherwise leave status alone and let
-          // gig_detail_sheet.dart's decision banner ask the host whether
-          // to mark it complete or keep looking, rather than silently
-          // deciding for them.
-          final allFilledDone = completed >= filled;
-          final noOpenSlotLeft = filled >= slots || slotsClosed;
-          tx.update(gigRef, {
-            'slotsCompleted': completed,
-            if (allFilledDone && noOpenSlotLeft) 'status': 'completed',
-          });
-        }
-      });
+      final paidAmount = await WorkerPaymentConfirmSheet.completePayment(
+        gigCollection: widget.gigCollection,
+        gigId: widget.gigId,
+        slotWorkerId: widget.slotWorkerId,
+        fallbackAmount: _displayAmount,
+        currencyCode: widget.currencyCode,
+      );
       // Let the parent (WorkingUI) own the pop + rating dialog flow so there
       // is no race between this Navigator.pop and the Firestore stream firing.
       if (widget.onConfirmed != null) {

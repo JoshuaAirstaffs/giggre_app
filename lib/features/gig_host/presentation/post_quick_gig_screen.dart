@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/utils/location_fallback.dart';
 import 'package:giggre_app/core/services/unverified_limit.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -24,6 +25,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/map_style.dart';
 import '../../../core/providers/current_user_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/gig_route.dart';
+import '../../../core/utils/google_geocode.dart';
+import '../../../core/utils/gig_area.dart';
+import '../../gig_shared/dropoff_point_field.dart';
+import '../../gig_shared/delivery_payment.dart';
 import '../../tutorial/controller/tutorial_controller.dart';
 import '../../tutorial/flows/quick_gig_flow.dart';
 import '../../tutorial/widgets/tutorial_anchor.dart';
@@ -80,6 +86,21 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
 
   // GSIN task type (admin catalog) — gives the gig its GSINS/GSKU codes.
   String? _taskTypeId;
+
+  // Drop-off point for delivery / errand task types (see
+  // core/utils/gig_route.dart). The normal location becomes the pick-up point.
+  GeoPoint? _dropoff;
+  String _dropoffAddress = '';
+  bool _dropoffFromGps = false;
+  // Who pays the worker on a delivery (gig_shared/delivery_payment.dart).
+  DeliveryPayer _payer = DeliveryPayer.host;
+  final _receiverNameCtrl = TextEditingController();
+  final _receiverPhoneCtrl = TextEditingController();
+  bool _receiverNameError = false;
+  bool _locatingDropoff = false;
+  bool _dropoffError = false;
+
+  bool get _isRouteGig => RouteGigRules.instance.isRouteTaskType(_taskTypeId);
   // Typed under "Other" (task type not in the GSIN Library).
   String _customTaskType = '';
 
@@ -121,6 +142,9 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
   @override
   void initState() {
     super.initState();
+    RouteGigRules.instance.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => context.read<TutorialController>().startIfNeeded(quickGigFlow),
     );
@@ -154,6 +178,8 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
 
   @override
   void dispose() {
+    _receiverNameCtrl.dispose();
+    _receiverPhoneCtrl.dispose();
     _imagesCtrl.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
@@ -208,7 +234,17 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
       });
       _lookupGpsCurrency(pos.latitude, pos.longitude);
 
-      // Geocoding is best-effort
+      // Geocoding is best-effort: Google first (core/utils/google_geocode.dart),
+      // then Nominatim below if Google fails.
+      final g = await googleReverseGeocode(pos.latitude, pos.longitude);
+      if (g != null && g.address.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _gpsAddress = g.address;
+          if (!_useMapLocation) _address = g.address;
+        });
+        return;
+      }
       try {
         final uri = Uri.parse(
           'https://nominatim.openstreetmap.org/reverse'
@@ -324,6 +360,86 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
     }
   }
 
+  // ── Drop-off picker (delivery / errand task types) ─────────────────────────
+  LatLng? get _pickupLatLng => _useMapLocation
+      ? _mapPosition
+      : (_gpsPosition != null
+            ? LatLng(_gpsPosition!.latitude, _gpsPosition!.longitude)
+            : null);
+
+  Future<void> _openDropoffPicker() async {
+    final initial = _dropoff != null
+        ? LatLng(_dropoff!.latitude, _dropoff!.longitude)
+        : _pickupLatLng;
+    final result = await Navigator.push<_PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _MapPickerScreen(initialPosition: initial),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _dropoff = GeoPoint(result.position.latitude, result.position.longitude);
+        _dropoffAddress = result.address;
+        _dropoffFromGps = false;
+        _dropoffError = false;
+      });
+    }
+  }
+
+  Future<void> _useMyLocationForDropoff() async {
+    setState(() => _locatingDropoff = true);
+    final here = await locateDropoffHere(context);
+    if (!mounted) return;
+    setState(() {
+      _locatingDropoff = false;
+      if (here != null) {
+        _dropoff = here.point;
+        _dropoffAddress = here.address;
+        _dropoffFromGps = true;
+        _dropoffError = false;
+      }
+    });
+  }
+
+  double? get _dropoffDistanceKm {
+    final p = _pickupLatLng;
+    if (p == null || _dropoff == null) return null;
+    return routeDistanceKm(GeoPoint(p.latitude, p.longitude), _dropoff!);
+  }
+
+  Widget _buildDropoffSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 20),
+      _SectionLabel('Drop-off point', required: true),
+      const SizedBox(height: 10),
+      DropoffPointField(
+        address: _dropoffAddress,
+        hasPoint: _dropoff != null,
+        distanceKm: _dropoffDistanceKm,
+        showError: _dropoffError,
+        onPick: _openDropoffPicker,
+        onUseMyLocation: _useMyLocationForDropoff,
+        fromGps: _dropoffFromGps,
+        locating: _locatingDropoff,
+      ),
+      const SizedBox(height: 20),
+      _SectionLabel('Who pays the worker?', required: true),
+      const SizedBox(height: 10),
+      DeliveryPayerField(
+        payer: _payer,
+        onChanged: (v) => setState(() {
+          _payer = v;
+          _receiverNameError = false;
+        }),
+        nameController: _receiverNameCtrl,
+        phoneController: _receiverPhoneCtrl,
+        showNameError: _receiverNameError,
+      ),
+    ],
+  );
+
   // ── Submit ───────────────────────────────────────────────────────────────────
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) {
@@ -353,7 +469,24 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         ? _mapPosition != null
         : _gpsPosition != null;
     if (!hasLocation) {
-      _showSnack('Add the gig location: turn on GPS or pick a spot on the map.', isError: true);
+      _showSnack(
+        _isRouteGig
+            ? 'Add the pick-up point: turn on GPS or pick a spot on the map.'
+            : 'Add the gig location: turn on GPS or pick a spot on the map.',
+        isError: true,
+      );
+      return;
+    }
+    if (_isRouteGig && _dropoff == null) {
+      setState(() => _dropoffError = true);
+      _showSnack('Choose the drop-off point for this delivery.', isError: true);
+      return;
+    }
+    if (_isRouteGig &&
+        _payer == DeliveryPayer.receiver &&
+        _receiverNameCtrl.text.trim().isEmpty) {
+      setState(() => _receiverNameError = true);
+      _showSnack("Add the name of the person receiving the delivery.", isError: true);
       return;
     }
 
@@ -415,6 +548,11 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         geoPoint.latitude,
         geoPoint.longitude,
       );
+      // Drop-off's city / province too, so cards can name the area even if
+      // the street lookup failed (see gig_route.dart).
+      final dropPlace = _isRouteGig && _dropoff != null
+          ? await placeFromCoordinates(_dropoff!.latitude, _dropoff!.longitude)
+          : null;
       final gigCountry = place?.countryCode;
       final currency = gigCountry != null
           ? CurrencyFormatter.countryToCurrency(gigCountry)
@@ -452,7 +590,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         workDurationHours: workDurationHours,
         duration: 'Flexible',
         location: geoPoint,
-        address: _address,
+        address: addressOrPlace(_address, place?.parts),
         status: 'scanning',
         scheduledDate: scheduledAt,
         workerSlots: _workerSlots,
@@ -475,6 +613,20 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
           .collection('quick_gigs')
           .add({
             ...gig.toMap(),
+            ...routeFields(
+              pickup: geoPoint,
+              dropoff: _isRouteGig ? _dropoff : null,
+              dropoffAddress: _dropoffAddress,
+              dropoffPlace: dropPlace?.parts,
+              isEdit: false,
+            ),
+            ...deliveryPaymentFields(
+              isRouteGig: _isRouteGig,
+              isEdit: false,
+              payer: _payer,
+              receiverName: _receiverNameCtrl.text,
+              receiverPhone: _receiverPhoneCtrl.text,
+            ),
             if (_taskTypeId != null && _taskTypeId != kOtherTaskTypeId)
               'taskTypeId': _taskTypeId,
             if (_taskTypeId == kOtherTaskTypeId && _customTaskType.isNotEmpty)
@@ -881,12 +1033,16 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
                 const SizedBox(height: 20),
 
                 // ── Location ──────────────────────────────────────
-                _SectionLabel('Location', required: true),
+                _SectionLabel(
+                  _isRouteGig ? 'Pick-up point' : 'Location',
+                  required: true,
+                ),
                 const SizedBox(height: 10),
                 TutorialAnchor(
                   id: 'postGig.location',
                   child: _buildLocationSection(),
                 ),
+                if (_isRouteGig) _buildDropoffSection(),
                 const SizedBox(height: 36),
 
                 // ── Dispatch Button ───────────────────────────────
@@ -1588,12 +1744,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever)
         return;
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
+      final pos = await currentPositionOrLastKnown();
       if (!mounted) return;
       setState(() => _myLocation = LatLng(pos.latitude, pos.longitude));
       if (_useGoogleMaps) {
@@ -1859,6 +2010,16 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
     if (!mounted) return;
     final requestId = ++_geocodeRequestId;
     setState(() => _geocoding = true);
+    // Google first (core/utils/google_geocode.dart); Nominatim below if it fails.
+    final g = await googleReverseGeocode(pos.latitude, pos.longitude);
+    if (!mounted || requestId != _geocodeRequestId) return;
+    if (g != null && g.address.isNotEmpty) {
+      setState(() {
+        _address = g.address;
+        _geocoding = false;
+      });
+      return;
+    }
     try {
       final uri = Uri.parse(
         'https://nominatim.openstreetmap.org/reverse'
