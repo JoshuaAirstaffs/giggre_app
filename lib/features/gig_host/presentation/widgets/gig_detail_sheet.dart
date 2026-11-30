@@ -489,6 +489,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
     required double amount,
     required String currencyCode,
     required DeliveryPayment payment,
+    String? slotWorkerId,
+    bool popWhenDone = true,
   }) async {
     final money = CurrencyFormatter.format(amount, currencyCode);
     final ok = await showConfirmDeliveryModal(
@@ -517,7 +519,33 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
           const SnackBar(content: Text("Couldn't confirm the delivery. Please try again.")),
         );
       }
+      return;
     }
+    if (!mounted) return;
+
+    // The host's part ends here (the receiver pays the worker directly), so
+    // this is the host's one chance to rate — same as after a payment code.
+    await GigCompletionCelebration.show(
+      context: context,
+      title: 'Delivery Confirmed!',
+      subtitle: '${payment.payerLabel} pays $workerName $money in cash.',
+      icon: Icons.emoji_events_rounded,
+      accentColor: kAmber,
+    );
+    if (!mounted) return;
+    if (workerId != null && workerId.isNotEmpty) {
+      await RatingDialog.show(
+        context: context,
+        rateeId: workerId,
+        rateeName: workerName,
+        rateeRole: RateeRole.worker,
+        gigId: widget.gigId,
+        gigCollection: _collection,
+        gigTitle: _data?['title'] as String? ?? 'Gig',
+        slotWorkerId: slotWorkerId,
+      );
+    }
+    if (popWhenDone && mounted) Navigator.pop(context);
   }
 
   Future<void> _confirmCompleted() async {
@@ -755,6 +783,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         amount: payableAmount,
         currencyCode: worker.currencyCode,
         payment: delivery,
+        slotWorkerId: worker.workerId,
+        popWhenDone: false,
       );
       return;
     }
