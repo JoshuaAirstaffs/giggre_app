@@ -103,7 +103,7 @@ class _PromoCodeScreenState extends State<PromoCodeScreen> {
             Text(
               (d['message'] as String?) ?? 'Your promo code was applied.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kSub, fontSize: 13, height: 1.4),
+              style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
             ),
           ],
         ),
@@ -136,7 +136,7 @@ class _PromoCodeScreenState extends State<PromoCodeScreen> {
           Text('Have a promo code?',
               style: TextStyle(color: onSurface, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Enter it below to get Gig Points, Gig Wallet credit or a cashback voucher.',
             style: TextStyle(color: kSub, fontSize: 13),
           ),
@@ -216,7 +216,7 @@ class _VoucherList extends StatelessWidget {
             Text('My cashback vouchers',
                 style: TextStyle(color: onSurface, fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Used automatically on your next completed gig as a host.',
               style: TextStyle(color: kSub, fontSize: 12),
             ),
@@ -269,7 +269,7 @@ class _VoucherList extends StatelessWidget {
                       fontSize: 13.5,
                     )),
                 const SizedBox(height: 2),
-                Text('${v['promoCode'] ?? ''} · $status', style: const TextStyle(color: kSub, fontSize: 12)),
+                Text('${v['promoCode'] ?? ''} · $status', style: TextStyle(color: kSub, fontSize: 12)),
               ],
             ),
           ),
@@ -311,10 +311,10 @@ Widget _promoTile(
             children: [
               Text(title, style: TextStyle(color: onSurface, fontWeight: FontWeight.w600, fontSize: 13.5)),
               const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(color: kSub, fontSize: 12)),
+              Text(subtitle, style: TextStyle(color: kSub, fontSize: 12)),
               if (note != null && note.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(note, style: const TextStyle(color: kSub, fontSize: 12, fontStyle: FontStyle.italic)),
+                Text(note, style: TextStyle(color: kSub, fontSize: 12, fontStyle: FontStyle.italic)),
               ],
               const SizedBox(height: 4),
               Text(code, style: TextStyle(color: onSurface, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
@@ -323,7 +323,7 @@ Widget _promoTile(
         ),
         TextButton(
           onPressed: busy ? null : () => onRedeem(code),
-          child: const Text('Use', style: TextStyle(fontWeight: FontWeight.bold, color: kGold)),
+          child: Text('Use', style: TextStyle(fontWeight: FontWeight.bold, color: kGoldText)),
         ),
       ],
     ),

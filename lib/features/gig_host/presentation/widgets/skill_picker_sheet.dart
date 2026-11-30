@@ -71,7 +71,7 @@ class _OtherSkillDialogState extends State<_OtherSkillDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Not in the list? Type the skill this gig needs.',
             style: TextStyle(color: kSub, fontSize: 13),
           ),
@@ -96,7 +96,7 @@ class _OtherSkillDialogState extends State<_OtherSkillDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: kSub))),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel', style: TextStyle(color: kSub))),
         TextButton(
           onPressed: _submit,
           child: Text('Use this skill', style: TextStyle(color: widget.accentColor, fontWeight: FontWeight.bold)),
@@ -145,7 +145,7 @@ class _OtherSkillTile extends StatelessWidget {
                     query.trim().isEmpty ? 'Other' : 'Other: "${query.trim()}"',
                     style: TextStyle(color: onSurface, fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                  const Text('Skill not listed? Type your own', style: TextStyle(color: kSub, fontSize: 11)),
+                  Text('Skill not listed? Type your own', style: TextStyle(color: kSub, fontSize: 11)),
                 ],
               ),
             ),
@@ -280,7 +280,7 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
                               color: onSurface,
                               fontSize: 16,
                               fontWeight: FontWeight.bold)),
-                      const Text('Search or filter by category',
+                      Text('Search or filter by category',
                           style: TextStyle(color: kSub, fontSize: 12)),
                     ],
                   ),
@@ -295,7 +295,7 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
                           : Colors.black.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.close_rounded,
+                    child: Icon(Icons.close_rounded,
                         color: kSub, size: 16),
                   ),
                 ),
@@ -313,16 +313,16 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
               style: TextStyle(fontSize: 14, color: onSurface),
               decoration: InputDecoration(
                 hintText: 'Search skills…',
-                hintStyle: const TextStyle(color: kSub, fontSize: 14),
+                hintStyle: TextStyle(color: kSub, fontSize: 14),
                 prefixIcon:
-                    const Icon(Icons.search_rounded, color: kSub, size: 18),
+                    Icon(Icons.search_rounded, color: kSub, size: 18),
                 suffixIcon: _query.isNotEmpty
                     ? GestureDetector(
                         onTap: () {
                           _searchCtrl.clear();
                           setState(() => _query = '');
                         },
-                        child: const Icon(Icons.close_rounded,
+                        child: Icon(Icons.close_rounded,
                             color: kSub, size: 16),
                       )
                     : null,
@@ -377,7 +377,7 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
               children: [
                 Text(
                   '${filtered.length} skill${filtered.length == 1 ? '' : 's'}',
-                  style: const TextStyle(color: kSub, fontSize: 11),
+                  style: TextStyle(color: kSub, fontSize: 11),
                 ),
               ],
             ),
@@ -392,14 +392,14 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.search_off_rounded,
+                        Icon(Icons.search_off_rounded,
                             color: kSub, size: 38),
                         const SizedBox(height: 10),
                         Text(
                           _query.isNotEmpty || _selectedCategory != null
                               ? 'No skills match your search.'
                               : 'No skills available.',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: kSub,
                               fontSize: 13,
                               fontWeight: FontWeight.w600),
@@ -484,7 +484,7 @@ class _SkillPickerSheetState extends State<SkillPickerSheet> {
                                             fontWeight: FontWeight.w600)),
                                     if (cat.isNotEmpty)
                                       Text(cat,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               color: kSub, fontSize: 11)),
                                   ],
                                 ),

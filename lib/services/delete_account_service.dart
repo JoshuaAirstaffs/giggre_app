@@ -120,20 +120,20 @@ class DeleteAccountService {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'This will permanently delete your Giggre account and all personal data linked to it — including your profile, uploaded files, skill requests, and support history.',
                   style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Your identity will be anonymized on any shared gig or transaction records to preserve history for other users.',
                   style: TextStyle(color: kSub, height: 1.5, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'This action cannot be undone.',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: kErrorText,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -143,14 +143,14 @@ class DeleteAccountService {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel', style: TextStyle(color: kSub)),
+                child: Text('Cancel', style: TextStyle(color: kSub)),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text(
+                child: Text(
                   'Delete Account',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: kErrorText,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -200,7 +200,7 @@ class DeleteAccountService {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Enter your password to confirm account deletion.',
                 style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
               ),
@@ -215,7 +215,7 @@ class DeleteAccountService {
                 ),
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  labelStyle: const TextStyle(color: kSub, fontSize: 14),
+                  labelStyle: TextStyle(color: kSub, fontSize: 14),
                   filled: true,
                   fillColor: Theme.of(ctx).scaffoldBackgroundColor,
                   border: OutlineInputBorder(
@@ -236,7 +236,7 @@ class DeleteAccountService {
                 const SizedBox(height: 8),
                 Text(
                   localError,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                  style: TextStyle(color: kErrorText, fontSize: 12),
                 ),
               ],
             ],
@@ -244,7 +244,7 @@ class DeleteAccountService {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel', style: TextStyle(color: kSub)),
+              child: Text('Cancel', style: TextStyle(color: kSub)),
             ),
             TextButton(
               onPressed: () async {
@@ -275,10 +275,10 @@ class DeleteAccountService {
                   );
                 }
               },
-              child: const Text(
+              child: Text(
                 'Confirm',
                 style: TextStyle(
-                  color: Colors.redAccent,
+                  color: kErrorText,
                   fontWeight: FontWeight.w600,
                 ),
               ),

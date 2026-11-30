@@ -1592,7 +1592,7 @@ class _ChatState extends State<Chat>
                       block
                           ? '$peerName has been blocked. You won\'t see their content anymore, and they can\'t message you.'
                           : '$peerName has been unblocked. You can message each other again.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: kSub,
                         fontSize: 13,
                         height: 1.4,
@@ -1678,7 +1678,7 @@ class _ChatState extends State<Chat>
                           ? 'Neither of you will be able to send messages to each other. You can undo this anytime.'
                           : 'You\'ll be able to message each other again.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: kSub,
                         height: 1.5,
                         fontSize: 13.5,
@@ -1748,7 +1748,7 @@ class _ChatState extends State<Chat>
                       width: double.infinity,
                       child: TextButton(
                         onPressed: submitting ? null : () => Navigator.pop(ctx),
-                        child: const Text(
+                        child: Text(
                           'Cancel',
                           style: TextStyle(color: kSub, fontSize: 15),
                         ),
@@ -3525,7 +3525,7 @@ class _SupportIntro extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'The Giggre team',
             style: TextStyle(color: kSub, fontSize: 12),
           ),

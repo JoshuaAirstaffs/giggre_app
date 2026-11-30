@@ -301,7 +301,7 @@ class _SkillRequestFormState extends State<SkillRequestForm> {
                     fontSize: 20,
                     fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Your skill request has been sent to the admin for review. You can track the status in your Toolchest.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kSub, fontSize: 13, height: 1.5),
@@ -516,7 +516,7 @@ class _SkillRequestFormState extends State<SkillRequestForm> {
                         _uploadProgress > 0
                             ? 'Uploading files... ${(_uploadProgress * 100).toInt()}%'
                             : 'Submitting...',
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                     ],
                   )
@@ -584,9 +584,9 @@ class _SectionHeader extends StatelessWidget {
                   color: Colors.redAccent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text('Required',
+                child: Text('Required',
                     style: TextStyle(
-                        color: Colors.redAccent,
+                        color: kErrorText,
                         fontSize: 10,
                         fontWeight: FontWeight.w600)),
               ),
@@ -595,7 +595,7 @@ class _SectionHeader extends StatelessWidget {
         if (subtitle != null) ...[
           const SizedBox(height: 3),
             Text(subtitle!,
-              style: const TextStyle(color: kSub, fontSize: 11)),
+              style: TextStyle(color: kSub, fontSize: 11)),
           
         ],
       ],
@@ -629,7 +629,7 @@ class _Field extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: kSub, fontSize: 13),
+        hintStyle: TextStyle(color: kSub, fontSize: 13),
         filled: true,
         fillColor: isDark
             ? const Color(0xFF1E293B)
@@ -688,7 +688,7 @@ class _NumericField extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: kSub, fontSize: 13),
+        hintStyle: TextStyle(color: kSub, fontSize: 13),
         filled: true,
         fillColor: isDark
             ? const Color(0xFF1E293B)
@@ -756,8 +756,8 @@ class _DropdownField<T> extends StatelessWidget {
           isExpanded: true,
           dropdownColor: Theme.of(context).cardColor,
           style: TextStyle(color: onSurface, fontSize: 14),
-          hint: Text(hint, style: const TextStyle(color: kSub, fontSize: 13)),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
+          hint: Text(hint, style: TextStyle(color: kSub, fontSize: 13)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
           items: items
               .map((e) => DropdownMenuItem<T>(
                     value: e,
@@ -863,9 +863,9 @@ class _ProofUploadSection extends StatelessWidget {
                 Icon(Icons.upload_file_rounded,
                     color: kSub.withValues(alpha: 0.6), size: 28),
                 const SizedBox(height: 6),
-                const Text('Tap to upload files',
+                Text('Tap to upload files',
                     style: TextStyle(color: kSub, fontSize: 12)),
-                const Text('PDF, JPG, PNG',
+                Text('PDF, JPG, PNG',
                     style: TextStyle(color: kSub, fontSize: 11)),
               ],
             ),
@@ -899,12 +899,12 @@ class _FileChip extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(name,
-                style: const TextStyle(color: kAmber, fontSize: 12),
+                style: TextStyle(color: kAmberText, fontSize: 12),
                 overflow: TextOverflow.ellipsis),
           ),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, color: kSub, size: 16),
+            child: Icon(Icons.close_rounded, color: kSub, size: 16),
           ),
         ],
       ),

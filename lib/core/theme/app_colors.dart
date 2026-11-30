@@ -5,7 +5,32 @@ const kCard   = Color(0xFF1E293B);
 const kBlue   = Color(0xFF046BD2);
 const kAmber  = Color(0xFFFBBF24);
 const kGold   = Color(0xFFF0A830); // brand accent — stays the same in light & dark
-const kSub    = Color(0xFF94A3B8);
+/// Light mode or dark mode, kept in step by ThemeProvider so the text
+/// colours below can switch without a BuildContext.
+class AppBrightness {
+  AppBrightness._();
+  static bool isDark = false;
+}
+
+/// Secondary text and icons. The old single grey (#94A3B8) was only 2.6:1
+/// on white; light mode now uses #5B6B80 (5.4:1 on white, 5.0:1 on the
+/// #F1F5F9 page). Dark mode keeps #94A3B8 (7.0:1 on kBg, 5.7:1 on kCard).
+Color get kSub => AppBrightness.isDark ? kSubOnDark : kSubOnLight;
+const kSubOnLight = Color(0xFF5B6B80);
+
+/// Always-dark surfaces (maintenance screen, calls, video): never swaps.
+const kSubOnDark = Color(0xFF94A3B8);
+
+/// Gold and amber as TEXT. Both are fine as fills, but as text on white
+/// they are 2.0:1 / 1.7:1, so light mode uses deep gold #9A5A00 (5.5:1).
+Color get kGoldText => AppBrightness.isDark ? kGold : kGoldOnLight;
+Color get kAmberText => AppBrightness.isDark ? kAmber : kGoldOnLight;
+const kGoldOnLight = Color(0xFF9A5A00);
+
+/// Error text. Colors.redAccent is 3.2:1 on white; light mode uses
+/// #C62828 (5.6:1). Dark mode keeps redAccent (5.6:1 on kBg).
+Color get kErrorText => AppBrightness.isDark ? Colors.redAccent : kErrorOnLight;
+const kErrorOnLight = Color(0xFFC62828);
 const kBorder = Color(0xFF2D3F55);
 
 // ── Chat text roles ─────────────────────────────────────────────────────────

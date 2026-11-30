@@ -78,10 +78,10 @@ class _DemoQuickGigOfferCardState extends State<DemoQuickGigOfferCard>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Quick Gig Offer!',
                       style: TextStyle(
-                        color: kAmber,
+                        color: kAmberText,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.5,
@@ -145,8 +145,8 @@ class _DemoQuickGigOfferCardState extends State<DemoQuickGigOfferCard>
               const SizedBox(width: 16),
               Text(
                 '\$${gig.payment}',
-                style: const TextStyle(
-                  color: kAmber,
+                style: TextStyle(
+                  color: kAmberText,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),

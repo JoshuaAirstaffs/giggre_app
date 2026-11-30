@@ -315,7 +315,7 @@ class _UpdateDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'A new version of Giggre is available. Update now to get the latest features and bug fixes.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kSub, fontSize: 13.5, height: 1.6),
@@ -348,14 +348,14 @@ class _UpdateDialog extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   '• ',
                                   style: TextStyle(color: kSub, fontSize: 13),
                                 ),
                                 Expanded(
                                   child: Text(
                                     note,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: kSub,
                                       fontSize: 13,
                                       height: 1.5,
@@ -393,7 +393,7 @@ class _UpdateDialog extends StatelessWidget {
             const SizedBox(height: 8),
             TextButton(
               onPressed: onLater,
-              child: const Text(
+              child: Text(
                 'Later',
                 style: TextStyle(color: kSub, fontSize: 13),
               ),

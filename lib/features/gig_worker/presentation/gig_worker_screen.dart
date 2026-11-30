@@ -1745,7 +1745,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                     : "Your cancellation request hasn't been approved by the admin yet.")
               : "You need to finish your current gig before taking or accepting another one.",
           textAlign: TextAlign.center,
-          style: const TextStyle(color: kSub, fontSize: 14, height: 1.5),
+          style: TextStyle(color: kSub, fontSize: 14, height: 1.5),
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
@@ -1812,7 +1812,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
           'Your account has been temporarily suspended due to excessive gig declines.\n\n'
           'You can resume accepting gigs after:\n$dateStr',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: kSub, fontSize: 14, height: 1.5),
+          style: TextStyle(color: kSub, fontSize: 14, height: 1.5),
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [

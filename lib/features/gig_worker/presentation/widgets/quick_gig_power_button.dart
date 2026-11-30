@@ -89,7 +89,7 @@ class QuickGigPowerButton extends StatelessWidget {
                     active
                         ? 'Quick Gig: On — waiting for nearby gigs...'
                         : 'Tap to go online and receive quick gig offers',
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ],
               ),

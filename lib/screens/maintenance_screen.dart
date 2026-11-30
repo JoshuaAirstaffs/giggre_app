@@ -154,7 +154,7 @@ class MaintenanceScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
-                        color: kSub,
+                        color: kSubOnDark,
                         height: 1.6,
                       ),
                     ),
@@ -384,7 +384,7 @@ class _TimeWindowCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: kSub,
+              color: kSubOnDark,
               letterSpacing: 1.2,
             ),
           ),

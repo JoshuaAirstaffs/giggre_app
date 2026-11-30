@@ -180,10 +180,10 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Quick Gig Offer!',
                       style: TextStyle(
-                        color: kAmber,
+                        color: kAmberText,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.5,
@@ -228,11 +228,11 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.person_outline_rounded, color: kSub, size: 14),
+              Icon(Icons.person_outline_rounded, color: kSub, size: 14),
               const SizedBox(width: 6),
               Text(
                 widget.gig.hostName.isNotEmpty ? widget.gig.hostName : 'Host',
-                style: const TextStyle(color: kSub, fontSize: 12),
+                style: TextStyle(color: kSub, fontSize: 12),
               ),
               const SizedBox(width: 16),
               // const Icon(Icons.attach_money_rounded, color: kAmber, size: 14),
@@ -242,19 +242,19 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
                   widget.gig.currencyCode,
                   withOriginal: true,
                 ),
-                style: const TextStyle(
-                  color: kAmber,
+                style: TextStyle(
+                  color: kAmberText,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               if (widget.gig.isMultiWorker) ...[
                 const SizedBox(width: 16),
-                const Icon(Icons.groups_rounded, color: kSub, size: 14),
+                Icon(Icons.groups_rounded, color: kSub, size: 14),
                 const SizedBox(width: 6),
                 Text(
                   '${widget.gig.openSlots} of ${widget.gig.workerSlots} spots',
-                  style: const TextStyle(color: kSub, fontSize: 12),
+                  style: TextStyle(color: kSub, fontSize: 12),
                 ),
               ],
             ],
@@ -264,12 +264,12 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.schedule_rounded, color: kSub, size: 14),
+                Icon(Icons.schedule_rounded, color: kSub, size: 14),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     DateFormat('EEE, h:mm a').format(widget.gig.scheduledDate!),
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ),
               ],
@@ -281,12 +281,12 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on_outlined, color: kSub, size: 14),
+                Icon(Icons.location_on_outlined, color: kSub, size: 14),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     gigAreaLabel(widget.gig.address, widget.gig.place),
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ),
               ],
@@ -296,7 +296,7 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.social_distance_outlined,
                   color: kSub,
                   size: 14,
@@ -304,7 +304,7 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
                 const SizedBox(width: 6),
                 Text(
                   _fmtDistance(_distanceMeters!),
-                  style: const TextStyle(color: kSub, fontSize: 12),
+                  style: TextStyle(color: kSub, fontSize: 12),
                 ),
               ],
             ),

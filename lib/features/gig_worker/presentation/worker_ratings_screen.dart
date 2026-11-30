@@ -432,7 +432,7 @@ class _RatingCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.person_outline_rounded,
                         size: 12,
                         color: kSub,
@@ -441,7 +441,7 @@ class _RatingCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'by ${item.hostName}',
-                          style: const TextStyle(color: kSub, fontSize: 12),
+                          style: TextStyle(color: kSub, fontSize: 12),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -464,8 +464,8 @@ class _RatingCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       item.rating < _labels.length ? _labels[item.rating] : '',
-                      style: const TextStyle(
-                        color: kAmber,
+                      style: TextStyle(
+                        color: kAmberText,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -474,7 +474,7 @@ class _RatingCard extends StatelessWidget {
                       const Spacer(),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.access_time_rounded,
                             size: 11,
                             color: kSub,
@@ -482,7 +482,7 @@ class _RatingCard extends StatelessWidget {
                           const SizedBox(width: 3),
                           Text(
                             _fmtDate(item.ratedAt!),
-                            style: const TextStyle(color: kSub, fontSize: 11),
+                            style: TextStyle(color: kSub, fontSize: 11),
                           ),
                         ],
                       ),
@@ -571,7 +571,7 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Ratings from hosts will appear here',
             style: TextStyle(color: kSub, fontSize: 13),
           ),

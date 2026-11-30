@@ -118,7 +118,7 @@ class GigAssignedDialog extends StatelessWidget {
             Text(
               "Everything is confirmed. Here's what you need before you head out.",
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kSub, fontSize: 13, height: 1.35),
+              style: TextStyle(color: kSub, fontSize: 13, height: 1.35),
             ),
             const SizedBox(height: 18),
             Divider(color: divider, height: 1),
@@ -132,7 +132,7 @@ class GigAssignedDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'SHIFT',
                         style: TextStyle(
                           color: kSub,
@@ -155,7 +155,7 @@ class GigAssignedDialog extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.person_outline_rounded,
                             color: kSub,
                             size: 14,
@@ -164,7 +164,7 @@ class GigAssignedDialog extends StatelessWidget {
                           Flexible(
                             child: Text(
                               gig.hostName.isNotEmpty ? gig.hostName : 'Host',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: kSub,
                                 fontSize: 12.5,
                               ),
@@ -178,7 +178,7 @@ class GigAssignedDialog extends StatelessWidget {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.groups_rounded,
                               color: kSub,
                               size: 14,
@@ -186,7 +186,7 @@ class GigAssignedDialog extends StatelessWidget {
                             const SizedBox(width: 4),
                             Text(
                               '${gig.openSlots} of ${gig.workerSlots} spots open',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: kSub,
                                 fontSize: 12.5,
                               ),
@@ -201,7 +201,7 @@ class GigAssignedDialog extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
+                    Text(
                       'PAY',
                       style: TextStyle(
                         color: kSub,
@@ -259,7 +259,7 @@ class GigAssignedDialog extends StatelessWidget {
                 color: green.withValues(alpha: isDark ? 0.12 : 0.09),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.info_outline_rounded, color: green, size: 16),
@@ -305,7 +305,7 @@ class GigAssignedDialog extends StatelessWidget {
             // ── Dismiss link ───────────────────────────────────────────
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text(
+              child: Text(
                 'Dismiss',
                 style: TextStyle(color: kSub, fontSize: 13),
               ),
@@ -354,7 +354,7 @@ class _InfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: kSub,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,

@@ -45,8 +45,8 @@ class DemoWorkerTile extends StatelessWidget {
             child: Center(
               child: Text(
                 worker.name.isNotEmpty ? worker.name[0] : '?',
-                style: const TextStyle(
-                  color: kGold,
+                style: TextStyle(
+                  color: kGoldText,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                 ),
@@ -92,8 +92,8 @@ class DemoWorkerTile extends StatelessWidget {
               ),
               child: Text(
                 trailingLabel!,
-                style: const TextStyle(
-                  color: kGold,
+                style: TextStyle(
+                  color: kGoldText,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),

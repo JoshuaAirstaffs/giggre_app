@@ -16,6 +16,7 @@ import 'package:giggre_app/features/group_chat/group_chat_screen.dart';
 import 'package:giggre_app/screens/chat/chat.dart';
 import '../services/currency_service.dart';
 import '../services/push_notification_service.dart';
+import 'package:giggre_app/core/theme/app_colors.dart';
 
 class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
   // Keep DisplayCurrency (gig pay conversion) in step with the user's
@@ -229,11 +230,11 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
                 ),
                 if (stillFailed) ...[
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'Still no luck — please check your location settings.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.redAccent,
+                      color: kErrorText,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),

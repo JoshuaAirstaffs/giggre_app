@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -386,11 +387,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // waits on it: Firestore applies the write locally at once and only
   // completes this future after the server confirms, which offline can be
   // never. A rejected write (e.g. rules) puts the previous choice back.
+  // One tap on a mode tile: open that dashboard right away, and remember it
+  // (users/{uid}.role) in the background — it marks the tile "Last used".
+  void _openRole(String role) {
+    unawaited(_selectRole(role));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ModeShell(startAsHost: role == 'host'),
+      ),
+    );
+  }
+
   Future<void> _selectRole(String role) async {
-    // Every tap jumps to that role's carousel video, if giggre-admin set one:
-    // continued from where it stopped when switching roles, from the start
-    // when tapping the role whose video is already showing.
-    _carouselKey.currentState?.playForRole(role);
+    // (The tile opens the dashboard at once, so no jump to the role's
+    // carousel video here any more.)
     if (role == _selectedRole) return;
     final previous = _selectedRole;
     setState(() => _selectedRole = role);
@@ -403,17 +414,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
     } catch (e) {
       debugPrint('Error saving role: $e');
+      // Only the "Last used" tag depends on this; the dashboard already
+      // opened, so no error message — just keep the previous tag.
       if (!mounted || _selectedRole != role) return;
       setState(() => _selectedRole = previous);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            role == 'host'
-                ? "Couldn't switch to Gig Host. Please try again."
-                : "Couldn't switch to Gig Worker. Please try again.",
-          ),
-        ),
-      );
     }
   }
 
@@ -692,76 +696,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
             const SizedBox(height: 24),
 
-            // ── 4. Role segmented control ─────────────────
+            // ── 4. Gig Worker / Gig Host — one tap opens that dashboard ──
             EntranceAnimation(
               type: EntranceAnimationType.fadeInSlideUp,
               delay: const Duration(milliseconds: 160),
               child: _RoleSegmentedControl(
-                selectedRole: _selectedRole,
-                onSelect: _selectRole,
+                lastRole: _selectedRole,
+                onSelect: _openRole,
               ),
             ),
-
-            // ── 5. Gold continue button ───────────────────
-            if (_selectedRole != null) ...[
-              const SizedBox(height: 16),
-              EntranceAnimation(
-                type: EntranceAnimationType.fadeInSlideUp,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ModeShell(
-                            startAsHost: _selectedRole == 'host',
-                          ),
-                        ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _selectedRole == 'worker'
-                          ? kBlue
-                          : kGold,
-                      // White on both fills by design choice, though white on
-                      // kGold is ~2.0:1 (below 4.5:1)
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Shrinks a little on folded phones instead of
-                        // cutting to "Continue as Gig Wo…".
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              _selectedRole == 'worker'
-                                  ? 'Continue as Gig Worker'
-                                  : 'Continue as Gig Host',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, size: 20),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
 
             // ── 6. Giggre Updates section ─────────────────
             // Hidden with nothing to show (none published, or offline on a
@@ -976,202 +919,299 @@ class _IconSquareButton extends StatelessWidget {
 // ─────────────────────────────────────────────
 //  Role segmented control
 // ─────────────────────────────────────────────
-// Gig Worker / Gig Host picker (Option A of the role-picker mockup): two
-// tinted square tiles side by side, each with a 3D-style illustration, a
-// small pill on top ("Earn" / "Hire") and the name + one line below. The
-// picked tile gets a ring in its mode colour and a check badge; the
-// Continue button under it names the choice.
+// Gig Worker / Gig Host picker (refined Option L of the role-picker mockup):
+// a card titled "What would you like to do?" holding two round icon
+// buttons. One tap opens that dashboard (no selected state, no Continue
+// button). Each orb has a soft gradient and a glow in its mode colour,
+// presses in with a small lift of the icon, and the mode used last gets a
+// slowly pulsing ring plus a green check.
 class _RoleSegmentedControl extends StatelessWidget {
-  final String? selectedRole;
+  final String? lastRole;
   final ValueChanged<String> onSelect;
 
   const _RoleSegmentedControl({
-    required this.selectedRole,
+    required this.lastRole,
     required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _RoleTile(
-            svg: kRoleWorkerSvg,
-            label: 'Gig Worker',
-            subtitle: 'Find gigs & earn money',
-            pill: 'Earn',
-            pillColor: kBlue,
-            tint: const Color(0xFFE3EEFB),
-            accent: kBlue,
-            isSelected: selectedRole == 'worker',
-            onTap: () => onSelect('worker'),
-          ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = dark ? const Color(0xFF13233A) : Colors.white;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: dark
+              ? Colors.white.withValues(alpha: 0.06)
+              : const Color(0xFFE8EDF3),
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _RoleTile(
-            svg: kRoleHostSvg,
-            label: 'Gig Host',
-            subtitle: 'Post gigs & find talent',
-            pill: 'Hire',
-            // Deeper than kGold so the white pill text stays readable
-            pillColor: const Color(0xFFB06E00),
-            tint: const Color(0xFFFFF1D6),
-            accent: kGold,
-            isSelected: selectedRole == 'host',
-            onTap: () => onSelect('host'),
+        boxShadow: dark
+            ? const []
+            : const [
+                BoxShadow(color: Color(0x0F17263D), blurRadius: 16, offset: Offset(0, 4)),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'What would you like to do?',
+            style: TextStyle(
+              color: dark ? const Color(0xFFEEF3F9) : const Color(0xFF17263D),
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: _RoleOrb(
+                  svg: kRoleWorkerSvg,
+                  label: 'Gig Worker',
+                  subtitle: 'Find gigs & earn',
+                  gradient: dark
+                      ? const [Color(0xFF1E4E86), Color(0xFF163A63)]
+                      : const [Color(0xFFEAF3FF), Color(0xFFCFE2FA)],
+                  ring: dark ? const Color(0xFF4F9BEA) : const Color(0xFF1F6FD1),
+                  glow: dark ? const Color(0x594F9BEA) : const Color(0x471F6FD1),
+                  cardColor: cardColor,
+                  lastUsed: lastRole == 'worker',
+                  onTap: () => onSelect('worker'),
+                ),
+              ),
+              const SizedBox(width: 24),
+              Flexible(
+                child: _RoleOrb(
+                  svg: kRoleHostSvg,
+                  label: 'Gig Host',
+                  subtitle: 'Post gigs & hire',
+                  gradient: dark
+                      ? const [Color(0xFF6B4A12), Color(0xFF4A3410)]
+                      : const [Color(0xFFFFF6E3), Color(0xFFFFE1A8)],
+                  ring: dark ? const Color(0xFFF0A830) : const Color(0xFFE8961E),
+                  glow: dark ? const Color(0x59F0A830) : const Color(0x4DE8961E),
+                  cardColor: cardColor,
+                  lastUsed: lastRole == 'host',
+                  onTap: () => onSelect('host'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _RoleTile extends StatelessWidget {
+class _RoleOrb extends StatefulWidget {
   final String svg;
   final String label;
   final String subtitle;
-  final String pill;
-  final Color pillColor;
-  final Color tint;
-  final Color accent;
-  final bool isSelected;
+  final List<Color> gradient;
+  final Color ring;
+  final Color glow;
+  // Behind the check badge's border, so it looks cut out of the card.
+  final Color cardColor;
+  final bool lastUsed;
   final VoidCallback onTap;
 
-  const _RoleTile({
+  const _RoleOrb({
     required this.svg,
     required this.label,
     required this.subtitle,
-    required this.pill,
-    required this.pillColor,
-    required this.tint,
-    required this.accent,
-    required this.isSelected,
+    required this.gradient,
+    required this.ring,
+    required this.glow,
+    required this.cardColor,
+    required this.lastUsed,
     required this.onTap,
   });
 
-  static const _pillOverlap = 11.0;
-  static const _anim = Duration(milliseconds: 200);
+  @override
+  State<_RoleOrb> createState() => _RoleOrbState();
+}
+
+class _RoleOrbState extends State<_RoleOrb> with SingleTickerProviderStateMixin {
+  static const double _size = 92;
+  bool _pressed = false;
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RoleOrb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lastUsed != widget.lastUsed) _syncPulse();
+  }
+
+  // Pulse only on the last-used mode, and never with reduced motion on.
+  void _syncPulse() {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.lastUsed && !reduce) {
+      if (!_pulse.isAnimating) _pulse.repeat();
+    } else {
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  void _setPressed(bool v) {
+    if (_pressed != v) setState(() => _pressed = v);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final subtle = Theme.of(context).extension<ProfileTabTokens>()!.textSecondary;
-    final ground = Theme.of(context).scaffoldBackgroundColor;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFEEF3F9) : const Color(0xFF17263D);
+    final sub = dark ? const Color(0xFF9FB0C4) : const Color(0xFF5B6B80);
+    const box = _size + 16;
 
     return Semantics(
       button: true,
-      selected: isSelected,
-      label: '$label, $subtitle',
+      label: '${widget.label}, ${widget.subtitle}'
+          '${widget.lastUsed ? '. Last used' : ''}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: _pillOverlap),
-                  child: AnimatedScale(
-                    scale: isSelected ? 1.0 : 0.97,
-                    duration: _anim,
-                    curve: Curves.easeOutBack,
-                    child: AnimatedContainer(
-                      duration: _anim,
-                      height: 132,
-                      width: double.infinity,
+            AnimatedScale(
+              scale: _pressed ? 0.94 : 1,
+              duration: const Duration(milliseconds: 160),
+              curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+              child: SizedBox(
+                width: box,
+                height: box,
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (widget.lastUsed) ...[
+                      // Steady ring, plus a copy that grows and fades out.
+                      _ring(1),
+                      AnimatedBuilder(
+                        animation: _pulse,
+                        builder: (_, child) {
+                          final t = (_pulse.value / 0.7).clamp(0.0, 1.0);
+                          return Opacity(
+                            opacity: (1 - t) * 0.8,
+                            child: Transform.scale(scale: 1 + 0.12 * t, child: child),
+                          );
+                        },
+                        child: _ring(1),
+                      ),
+                    ],
+                    Container(
+                      width: _size,
+                      height: _size,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: tint,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: isSelected ? accent : accent.withValues(alpha: 0),
-                          width: 3,
-                        ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: accent.withValues(alpha: 0.28),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ]
-                            : const [],
-                      ),
-                      child: SvgPicture.string(svg, width: 96, height: 96),
-                    ),
-                  ),
-                ),
-                // Pill on top, centred over the tile's edge
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: pillColor,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: ground, width: 2),
-                      ),
-                      child: Text(
-                        pill,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Check badge on the picked tile
-                Positioned(
-                  top: _pillOverlap + 10,
-                  right: 10,
-                  child: AnimatedScale(
-                    scale: isSelected ? 1 : 0,
-                    duration: _anim,
-                    curve: Curves.easeOutBack,
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: accent,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.36, -0.48),
+                          radius: 0.95,
+                          colors: widget.gradient,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: widget.glow,
+                            blurRadius: 22,
+                            spreadRadius: -6,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                      child: const Icon(Icons.check_rounded, color: Colors.white, size: 15),
+                      // The icon hops up and tilts a touch while pressed.
+                      child: AnimatedSlide(
+                        offset: _pressed ? const Offset(0, -0.06) : Offset.zero,
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutBack,
+                        child: AnimatedRotation(
+                          turns: _pressed ? -0.01 : 0,
+                          duration: const Duration(milliseconds: 160),
+                          child: SvgPicture.string(widget.svg, width: 60, height: 60),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (widget.lastUsed)
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2E9D5B),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: widget.cardColor, width: 3),
+                          ),
+                          child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                        ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
-              subtitle,
+              widget.label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.15,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              widget.subtitle,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: TextStyle(color: subtle, fontSize: 12),
+              style: TextStyle(color: sub, fontSize: 12, fontWeight: FontWeight.w500),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _ring(double opacity) => Container(
+        width: _size + 12,
+        height: _size + 12,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: widget.ring.withValues(alpha: opacity), width: 2.5),
+        ),
+      );
 }
 
 // ─────────────────────────────────────────────

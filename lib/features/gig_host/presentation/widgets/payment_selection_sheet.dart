@@ -91,7 +91,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
           children: [
             Text(
               'Original amount: ${CurrencyFormatter.format(widget.budget, widget.currencyCode)}',
-              style: const TextStyle(color: kSub, fontSize: 12),
+              style: TextStyle(color: kSub, fontSize: 12),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -121,7 +121,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: kSub)),
+            child: Text('Cancel', style: TextStyle(color: kSub)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -191,7 +191,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Please confirm you have received the cash payment from the gig worker and the gig is complete.',
                 style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
               ),
@@ -230,7 +230,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Text(
+                        Text(
                           'Cash',
                           style: TextStyle(color: kSub, fontSize: 12),
                         ),
@@ -241,7 +241,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                       Text(
                         'Adjusted from ${CurrencyFormatter.format(widget.budget, widget.currencyCode)}'
                         '${_adjustmentReason != null ? ' · $_adjustmentReason' : ''}',
-                        style: const TextStyle(color: kSub, fontSize: 11),
+                        style: TextStyle(color: kSub, fontSize: 11),
                       ),
                     ],
                   ],
@@ -260,7 +260,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Cancel',
                         style: TextStyle(color: kSub),
                       ),
@@ -373,7 +373,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                       const SizedBox(height: 2),
                       Text(
                         widget.gigTitle,
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -399,8 +399,8 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
                             _amount,
                             widget.currencyCode,
                           ),
-                          style: const TextStyle(
-                            color: kAmber,
+                          style: TextStyle(
+                            color: kAmberText,
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                           ),
@@ -421,7 +421,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
               child: Text(
                 'Adjusted from ${CurrencyFormatter.format(widget.budget, widget.currencyCode)}'
                 '${_adjustmentReason != null ? ' · $_adjustmentReason' : ''}',
-                style: const TextStyle(color: kSub, fontSize: 11),
+                style: TextStyle(color: kSub, fontSize: 11),
               ),
             ),
           ],
@@ -490,7 +490,7 @@ class _PaymentSelectionSheetState extends State<PaymentSelectionSheet> {
               width: double.infinity,
               child: TextButton(
                 onPressed: _processing ? null : () => Navigator.pop(context),
-                child: const Text(
+                child: Text(
                   'Cancel',
                   style: TextStyle(color: kSub, fontSize: 14),
                 ),
@@ -581,7 +581,7 @@ class _PaymentTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: kSub, fontSize: 11),
+                    style: TextStyle(color: kSub, fontSize: 11),
                   ),
                 ],
               ),
@@ -602,7 +602,7 @@ class _PaymentTile extends StatelessWidget {
                   color: kSub.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
+                child: Text(
                   'Coming Soon',
                   style: TextStyle(
                     color: kSub,

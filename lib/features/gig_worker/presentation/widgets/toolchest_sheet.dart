@@ -221,7 +221,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Manage your skills & applications',
                       style: TextStyle(color: kSub, fontSize: 12),
                     ),
@@ -334,7 +334,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
-        const Text(
+        Text(
           'YOUR SKILLS',
           style: TextStyle(
             color: kSub,
@@ -354,7 +354,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: divider),
             ),
-            child: const Center(
+            child: Center(
               child: Column(
                 children: [
                   Icon(Icons.workspace_premium_outlined,
@@ -400,7 +400,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
             children: [
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'MY SKILL REQUESTS',
                     style: TextStyle(
                       color: kSub,
@@ -420,8 +420,8 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                       ),
                       child: Text(
                         '${_requests.length}',
-                        style: const TextStyle(
-                            color: kAmber,
+                        style: TextStyle(
+                            color: kAmberText,
                             fontSize: 11,
                             fontWeight: FontWeight.bold),
                       ),
@@ -439,7 +439,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: divider),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Column(
                       children: [
                         Icon(Icons.send_outlined, color: kSub, size: 38),
@@ -548,16 +548,16 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                 color: Theme.of(context).colorScheme.onSurface),
             decoration: InputDecoration(
               hintText: 'Search skills…',
-              hintStyle: const TextStyle(color: kSub, fontSize: 13),
+              hintStyle: TextStyle(color: kSub, fontSize: 13),
               prefixIcon:
-                  const Icon(Icons.search_rounded, color: kSub, size: 18),
+                  Icon(Icons.search_rounded, color: kSub, size: 18),
               suffixIcon: _searchQuery.isNotEmpty
                   ? GestureDetector(
                       onTap: () {
                         _searchController.clear();
                         setState(() => _searchQuery = '');
                       },
-                      child: const Icon(Icons.close_rounded,
+                      child: Icon(Icons.close_rounded,
                           color: kSub, size: 16),
                     )
                   : null,
@@ -608,7 +608,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
             children: [
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'AVAILABLE SKILLS',
                     style: TextStyle(
                       color: kSub,
@@ -621,7 +621,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                     const SizedBox(width: 6),
                     Text(
                       '${applyList.length}',
-                      style: const TextStyle(color: kSub, fontSize: 11),
+                      style: TextStyle(color: kSub, fontSize: 11),
                     ),
                   ],
                 ],
@@ -656,7 +656,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                               : _availableSkills.isEmpty
                                   ? 'No skills available yet.'
                                   : 'You have all available skills!',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: kSub,
                               fontSize: 13,
                               fontWeight: FontWeight.w600),
@@ -668,7 +668,7 @@ class _ToolchestSheetState extends State<ToolchestSheet>
                               : _availableSkills.isEmpty
                                   ? 'Check back later as admin adds skills.'
                                   : 'All listed skills have been awarded to you.',
-                          style: const TextStyle(color: kSub, fontSize: 12),
+                          style: TextStyle(color: kSub, fontSize: 12),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -866,7 +866,7 @@ class _ApplySkillCard extends StatelessWidget {
                             ? category
                             : description,
                     style:
-                        const TextStyle(color: kSub, fontSize: 11),
+                        TextStyle(color: kSub, fontSize: 11),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -910,14 +910,14 @@ class _ApplySkillCard extends StatelessWidget {
                   border:
                       Border.all(color: kAmber.withValues(alpha: 0.35)),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.send_rounded, color: kAmber, size: 12),
                     SizedBox(width: 4),
                     Text('Request',
                         style: TextStyle(
-                            color: kAmber,
+                            color: kAmberText,
                             fontSize: 12,
                             fontWeight: FontWeight.w600)),
                   ],
@@ -1111,7 +1111,7 @@ class _MetaTag extends StatelessWidget {
       children: [
         Icon(icon, color: kSub, size: 11),
         const SizedBox(width: 3),
-        Text(label, style: const TextStyle(color: kSub, fontSize: 11)),
+        Text(label, style: TextStyle(color: kSub, fontSize: 11)),
       ],
     );
   }

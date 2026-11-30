@@ -189,7 +189,7 @@ class _LocationGateState extends State<LocationGate>
                     Text(
                       message,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         height: 1.5,
                         color: kSub,
@@ -219,7 +219,7 @@ class _LocationGateState extends State<LocationGate>
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: _busy ? null : _logout,
-                      child: const Text(
+                      child: Text(
                         'Log out',
                         style: TextStyle(color: kSub, fontSize: 14),
                       ),

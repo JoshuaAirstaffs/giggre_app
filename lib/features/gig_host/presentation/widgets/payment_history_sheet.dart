@@ -87,7 +87,7 @@ class PaymentHistorySheet extends StatefulWidget {
           label: 'E-Wallet',
         );
       default:
-        return const _MethodConfig(
+        return _MethodConfig(
           icon: Icons.payments_outlined,
           color: kSub,
           label: 'Other',
@@ -297,7 +297,7 @@ class _PaymentHistorySheetState extends State<PaymentHistorySheet> {
                       ),
                       Text(
                         '${gigs.length} transaction${gigs.length == 1 ? '' : 's'}',
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                     ],
                   ),
@@ -314,7 +314,7 @@ class _PaymentHistorySheetState extends State<PaymentHistorySheet> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'total spent',
                           style: TextStyle(color: kSub, fontSize: 10),
                         ),
@@ -394,12 +394,12 @@ class _PaymentHistorySheetState extends State<PaymentHistorySheet> {
                         size: 52,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'No payments yet',
                         style: TextStyle(color: kSub, fontSize: 14),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Completed gigs will appear here',
                         style: TextStyle(color: kSub, fontSize: 12),
                       ),
@@ -563,7 +563,7 @@ class _PaymentCard extends StatelessWidget {
                       ),
                       if (!isMultiWorker && workerName.isNotEmpty) ...[
                         const SizedBox(width: 6),
-                        const Icon(
+                        Icon(
                           Icons.person_outline_rounded,
                           size: 11,
                           color: kSub,
@@ -572,7 +572,7 @@ class _PaymentCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             workerName,
-                            style: const TextStyle(color: kSub, fontSize: 11),
+                            style: TextStyle(color: kSub, fontSize: 11),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -580,11 +580,11 @@ class _PaymentCard extends StatelessWidget {
                       ],
                       if (isMultiWorker) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.groups_rounded, size: 11, color: kSub),
+                        Icon(Icons.groups_rounded, size: 11, color: kSub),
                         const SizedBox(width: 2),
                         Text(
                           '× $workerSlots workers',
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                         ),
                       ],
                     ],
@@ -593,7 +593,7 @@ class _PaymentCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.calendar_today_outlined,
                           size: 11,
                           color: kSub,
@@ -601,7 +601,7 @@ class _PaymentCard extends StatelessWidget {
                         const SizedBox(width: 3),
                         Text(
                           _fmtDate(completedAt),
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                         ),
                       ],
                     ),
@@ -623,12 +623,12 @@ class _PaymentCard extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const Text(
+                Text(
                   'total spent',
                   style: TextStyle(color: kSub, fontSize: 9.5),
                 ),
                 const SizedBox(height: 2),
-                const Icon(Icons.chevron_right_rounded, size: 14, color: kSub),
+                Icon(Icons.chevron_right_rounded, size: 14, color: kSub),
               ],
             ),
           ],
@@ -715,7 +715,7 @@ class _WorkersSheet extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${workers.length} worker${workers.length == 1 ? '' : 's'} assigned',
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ],
               ),
@@ -723,7 +723,7 @@ class _WorkersSheet extends StatelessWidget {
             const Divider(height: 1, color: kBorder),
             Expanded(
               child: workers.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         'No worker payout details found',
                         style: TextStyle(color: kSub, fontSize: 13),
@@ -798,7 +798,7 @@ class _WorkerPayoutCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.hourglass_bottom_rounded,
                       size: 12,
                       color: kSub,
@@ -806,7 +806,7 @@ class _WorkerPayoutCard extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       'Worked $duration',
-                      style: const TextStyle(color: kSub, fontSize: 11.5),
+                      style: TextStyle(color: kSub, fontSize: 11.5),
                     ),
                   ],
                 ),

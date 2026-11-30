@@ -177,7 +177,7 @@ class _RatingDialogState extends State<RatingDialog> {
       ? null
       : Text(
           '$currentLength/$maxLength',
-          style: const TextStyle(color: kSub, fontSize: 10),
+          style: TextStyle(color: kSub, fontSize: 10),
         );
 
   static OutlineInputBorder _commentBorder(Color color) => OutlineInputBorder(
@@ -231,10 +231,10 @@ class _RatingDialogState extends State<RatingDialog> {
                   color: kAmber.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
+                child: Text(
                   'PREVIEW · nothing is saved',
                   style: TextStyle(
-                    color: kAmber,
+                    color: kAmberText,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -244,7 +244,7 @@ class _RatingDialogState extends State<RatingDialog> {
             const SizedBox(height: 4),
             Text(
               'How was ${widget.rateeName}?',
-              style: const TextStyle(color: kSub, fontSize: 13),
+              style: TextStyle(color: kSub, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -350,7 +350,7 @@ class _RatingDialogState extends State<RatingDialog> {
                 widget.rateeRole == RateeRole.worker
                     ? 'Optional — shown on their worker profile.'
                     : 'Optional — shown on their host profile.',
-                style: const TextStyle(color: kSub, fontSize: 11),
+                style: TextStyle(color: kSub, fontSize: 11),
               ),
             ),
             const SizedBox(height: 8),
@@ -369,7 +369,7 @@ class _RatingDialogState extends State<RatingDialog> {
                 hintText: widget.rateeRole == RateeRole.worker
                     ? 'What was it like working with them?'
                     : 'What was it like working for them?',
-                hintStyle: const TextStyle(color: kSub, fontSize: 12),
+                hintStyle: TextStyle(color: kSub, fontSize: 12),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,
@@ -400,8 +400,8 @@ class _RatingDialogState extends State<RatingDialog> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.redAccent,
+                style: TextStyle(
+                  color: kErrorText,
                   fontSize: 12,
                 ),
               ),
@@ -413,7 +413,7 @@ class _RatingDialogState extends State<RatingDialog> {
                   child: TextButton(
                     onPressed:
                         _submitting ? null : () => Navigator.pop(context),
-                    child: const Text(
+                    child: Text(
                       'Skip',
                       style: TextStyle(color: kSub, fontSize: 14),
                     ),

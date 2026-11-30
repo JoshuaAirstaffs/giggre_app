@@ -227,7 +227,7 @@ class _CardBody extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Text(
               stage == RewardStage.credited ? 'In your balance' : 'Not in your balance yet',
-              style: const TextStyle(color: kSub, fontSize: 11.5),
+              style: TextStyle(color: kSub, fontSize: 11.5),
             ),
           ),
           const SizedBox(height: 12),
@@ -240,7 +240,7 @@ class _CardBody extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             amountWhy,
-            style: const TextStyle(color: kSub, fontSize: 12.5, height: 1.35),
+            style: TextStyle(color: kSub, fontSize: 12.5, height: 1.35),
           ),
         ],
       ),

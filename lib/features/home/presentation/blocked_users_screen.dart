@@ -115,7 +115,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             "People you block will show up here so you can unblock them anytime.",
                             textAlign: TextAlign.center,
                             style: TextStyle(color: kSub, fontSize: 13),

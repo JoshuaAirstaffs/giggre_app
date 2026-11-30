@@ -47,7 +47,7 @@ Future<void> showEarningsBreakdownDialog(
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
               "You've been paid in more than one currency, so these are "
@@ -85,7 +85,7 @@ Future<void> showEarningsBreakdownDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Close', style: TextStyle(color: kSub)),
+          child: Text('Close', style: TextStyle(color: kSub)),
         ),
       ],
     ),

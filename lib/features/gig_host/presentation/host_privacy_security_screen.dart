@@ -58,7 +58,7 @@ class HostPrivacySecurityScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               'Deleting your account is permanent and cannot be undone. All your data, including your host profile, will be removed from Giggre.',
@@ -78,7 +78,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
             color: kSub,
             fontSize: 12,
             fontWeight: FontWeight.w600,

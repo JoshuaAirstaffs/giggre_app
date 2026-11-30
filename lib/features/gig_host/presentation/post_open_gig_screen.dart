@@ -802,7 +802,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -847,7 +847,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
           if (_tutorialAvailable)
             IconButton(
               tooltip: 'Tutorial',
-              icon: const Icon(Icons.school_outlined, color: kSub, size: 22),
+              icon: Icon(Icons.school_outlined, color: kSub, size: 22),
               onPressed: () =>
                   context.read<TutorialController>().restart(openGigFlow),
             ),
@@ -1225,7 +1225,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                 ),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
+            Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
           ],
         ),
       ),
@@ -1249,7 +1249,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
           value: _experienceLevel,
           isExpanded: true,
           dropdownColor: cardColor,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
           style: TextStyle(color: onSurface, fontSize: 14),
           items: _kLevels.map((level) {
             final lvValue = level.$1;
@@ -1275,7 +1275,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                       '• $lvSub',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kSub, fontSize: 12),
+                      style: TextStyle(color: kSub, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1460,7 +1460,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
               if (dateSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledDate = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1506,7 +1506,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
               if (timeSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledTime = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1568,7 +1568,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _loadingLocation
-                    ? const Row(
+                    ? Row(
                         children: [
                           SizedBox(
                             width: 16,
@@ -1588,8 +1588,8 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                     : hasError
                     ? Text(
                         _locationError!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
+                        style: TextStyle(
+                          color: kErrorText,
                           fontSize: 13,
                         ),
                       )
@@ -1742,7 +1742,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
         ),
-        errorStyle: const TextStyle(color: Colors.redAccent, fontSize: 11),
+        errorStyle: TextStyle(color: kErrorText, fontSize: 11),
       ),
     );
   }
@@ -2568,7 +2568,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -2689,7 +2689,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                         color: onSurface.withValues(alpha: 0.4),
                         fontSize: 13,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
                         color: kSub,
                         size: 20,
@@ -2741,8 +2741,8 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                     ),
                     child: Text(
                       _searchError!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
+                      style: TextStyle(
+                        color: kErrorText,
                         fontSize: 12,
                       ),
                     ),
@@ -2793,7 +2793,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.location_on_outlined,
                                     size: 18,
                                     color: kSub,
@@ -2906,7 +2906,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _geocoding
-                            ? const Row(
+                            ? Row(
                                 children: [
                                   SizedBox(
                                     width: 14,
@@ -2953,7 +2953,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Lat: ${_picked.latitude.toStringAsFixed(6)}  Lng: ${_picked.longitude.toStringAsFixed(6)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: kSub,
                                       fontSize: 10,
                                     ),
@@ -3102,7 +3102,7 @@ class _SuccessSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Qualified workers matching your\nrequirements will be notified.',
             textAlign: TextAlign.center,
             style: TextStyle(color: kSub, fontSize: 13, height: 1.5),

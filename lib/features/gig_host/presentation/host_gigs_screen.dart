@@ -409,7 +409,7 @@ class _StatCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(label,
-              style: const TextStyle(color: kSub, fontSize: 12)),
+              style: TextStyle(color: kSub, fontSize: 12)),
         ],
       ),
     );
@@ -529,7 +529,7 @@ class _EmptyGigsPlaceholder extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Try adjusting your filters.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kSub, fontSize: 13),

@@ -133,7 +133,7 @@ class _FavoriteWorkersSheetState extends State<FavoriteWorkersSheet> {
                       ),
                       Text(
                         _loading ? '...' : '${_workers.length} saved',
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                     ],
                   ),
@@ -157,12 +157,12 @@ class _FavoriteWorkersSheetState extends State<FavoriteWorkersSheet> {
                         size: 52,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'No favorite workers yet',
                         style: TextStyle(color: kSub, fontSize: 14),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Tap the heart icon on a worker\nin your Gig History to save them here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: kSub, fontSize: 12),
@@ -299,7 +299,7 @@ class _FavoriteWorkerCard extends StatelessWidget {
                       summary.hasRatings
                           ? '(${summary.count})'
                           : 'No ratings yet',
-                      style: const TextStyle(color: kSub, fontSize: 10),
+                      style: TextStyle(color: kSub, fontSize: 10),
                     ),
                   ],
                 ),

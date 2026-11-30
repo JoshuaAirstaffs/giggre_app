@@ -547,7 +547,7 @@ class _MonthHeader extends StatelessWidget {
       padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Text(
         '${_months[date.month]} ${date.year}',
-        style: const TextStyle(
+        style: TextStyle(
           color: kSub,
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -656,7 +656,7 @@ class _GigHistoryCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'by ${item.hostName}',
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -667,7 +667,7 @@ class _GigHistoryCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.location_on_rounded,
                         color: kSub,
                         size: 12,
@@ -676,7 +676,7 @@ class _GigHistoryCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           item.address,
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -686,7 +686,7 @@ class _GigHistoryCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.access_time_rounded,
                       color: kSub,
                       size: 11,
@@ -694,7 +694,7 @@ class _GigHistoryCard extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       dateStr,
-                      style: const TextStyle(color: kSub, fontSize: 11),
+                      style: TextStyle(color: kSub, fontSize: 11),
                     ),
                   ],
                 ),
@@ -787,7 +787,7 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Your finished gigs will appear here',
             style: TextStyle(color: kSub, fontSize: 13),
           ),

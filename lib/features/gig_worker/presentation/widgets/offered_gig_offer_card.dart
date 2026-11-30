@@ -167,7 +167,7 @@ class OfferedGigOfferCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.person_outline_rounded,
                           color: kSub,
                           size: 13,
@@ -176,7 +176,7 @@ class OfferedGigOfferCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             gig.hostName.isNotEmpty ? gig.hostName : 'Host',
-                            style: const TextStyle(color: kSub, fontSize: 12),
+                            style: TextStyle(color: kSub, fontSize: 12),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -375,7 +375,7 @@ class _ChipGrid extends StatelessWidget {
               children: [
                 Text(
                   chip.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: kSub,
                     fontSize: 9,
                     fontWeight: FontWeight.w700,

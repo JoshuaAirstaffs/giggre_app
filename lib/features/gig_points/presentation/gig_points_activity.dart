@@ -153,7 +153,7 @@ List<Widget> activitySlivers(
               padding: EdgeInsets.fromLTRB(4, i == 0 ? 4 : 16, 4, 8),
               child: Text(
                 row.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   color: kSub,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -292,7 +292,7 @@ class ActivityTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kSub, fontSize: 12),
+                      style: TextStyle(color: kSub, fontSize: 12),
                     ),
                     if (note?.isNotEmpty == true) ...[
                       const SizedBox(height: 2),
@@ -300,7 +300,7 @@ class ActivityTile extends StatelessWidget {
                         note!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: kSub,
                           fontSize: 12,
                           fontStyle: FontStyle.italic,
@@ -377,7 +377,7 @@ class _Footer extends StatelessWidget {
     if (h.error != null) {
       return Column(
         children: [
-          const Text(
+          Text(
             "Couldn't load more entries.",
             style: TextStyle(color: kSub, fontSize: 13),
           ),
@@ -410,7 +410,7 @@ class _Footer extends StatelessWidget {
         ),
       );
     }
-    return const Text(
+    return Text(
       "You're all caught up.",
       style: TextStyle(color: kSub, fontSize: 12),
     );
@@ -449,7 +449,7 @@ class GigPointsEmpty extends StatelessWidget {
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: kSub, fontSize: 13, height: 1.45),
+          style: TextStyle(color: kSub, fontSize: 13, height: 1.45),
         ),
         if (actionLabel != null && onAction != null)
           TextButton(
@@ -615,7 +615,7 @@ class _InfoBox extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           body,
-          style: const TextStyle(color: kSub, fontSize: 13, height: 1.4),
+          style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
         ),
       ],
     ),
@@ -649,7 +649,7 @@ class _DetailRow extends StatelessWidget {
             width: 100,
             child: Text(
               label,
-              style: const TextStyle(color: kSub, fontSize: 13),
+              style: TextStyle(color: kSub, fontSize: 13),
             ),
           ),
           Expanded(
@@ -672,7 +672,7 @@ class _DetailRow extends StatelessWidget {
                   SnackBar(content: Text('$label copied')),
                 );
               },
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.only(left: 6, top: 1),
                 child: Icon(Icons.copy_rounded, size: 16, color: kSub),
               ),

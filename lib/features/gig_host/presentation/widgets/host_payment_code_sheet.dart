@@ -145,7 +145,7 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Use this only if the worker verbally confirmed and code verification cannot be completed.',
                 style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
               ),
@@ -162,7 +162,7 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Cancel',
                         style: TextStyle(color: kSub),
                       ),
@@ -312,7 +312,7 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
             const SizedBox(height: 4),
             Text(
               'Show this code or QR to ${widget.workerName}',
-              style: const TextStyle(color: kSub, fontSize: 13),
+              style: TextStyle(color: kSub, fontSize: 13),
               textAlign: TextAlign.center,
             ),
 
@@ -463,7 +463,7 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
                     const SizedBox(width: 8),
                     Text(
                       'Waiting for ${widget.workerName} to confirm…',
-                      style: const TextStyle(color: kAmber, fontSize: 12),
+                      style: TextStyle(color: kAmberText, fontSize: 12),
                     ),
                   ],
                 ),
@@ -482,7 +482,7 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
                     ? null
                     : _manualConfirm,
                 icon: _manualProcessing
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
@@ -490,12 +490,12 @@ class _HostPaymentCodeSheetState extends State<HostPaymentCodeSheet> {
                           strokeWidth: 2,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.check_circle_outline_rounded,
                         size: 16,
                         color: kSub,
                       ),
-                label: const Text(
+                label: Text(
                   'Confirm Manually',
                   style: TextStyle(color: kSub, fontSize: 13),
                 ),

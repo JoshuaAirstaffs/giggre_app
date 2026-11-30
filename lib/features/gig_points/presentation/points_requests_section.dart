@@ -152,7 +152,7 @@ class _GroupLabel extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         color: kSub,
         fontSize: 11.5,
         fontWeight: FontWeight.w700,
@@ -185,7 +185,7 @@ class _Empty extends StatelessWidget {
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: kSub, fontSize: 13, height: 1.45),
+          style: TextStyle(color: kSub, fontSize: 13, height: 1.45),
         ),
       ],
     ),
@@ -241,9 +241,9 @@ class _RequestTileState extends State<PointsRequestTile> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
+            child: Text(
               'Cancel request',
-              style: TextStyle(color: Colors.redAccent),
+              style: TextStyle(color: kErrorText),
             ),
           ),
         ],
@@ -319,7 +319,7 @@ class _RequestTileState extends State<PointsRequestTile> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                   ],
                 ),
@@ -369,7 +369,7 @@ class _RequestTileState extends State<PointsRequestTile> {
             const SizedBox(height: 8),
             Text(
               'Reason: ${r.decisionNote}',
-              style: const TextStyle(color: kSub, fontSize: 12, height: 1.35),
+              style: TextStyle(color: kSub, fontSize: 12, height: 1.35),
             ),
           ],
           if (r.isPending) ...[
@@ -381,7 +381,7 @@ class _RequestTileState extends State<PointsRequestTile> {
                     r.type == PointsRequestType.toPoints
                         ? 'GigCash on hold until a Giggre admin reviews it.'
                         : 'Points on hold until a Giggre admin reviews it.',
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ),
                 TextButton(
@@ -392,9 +392,9 @@ class _RequestTileState extends State<PointsRequestTile> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text(
+                      : Text(
                           'Cancel',
-                          style: TextStyle(color: Colors.redAccent),
+                          style: TextStyle(color: kErrorText),
                         ),
                 ),
               ],

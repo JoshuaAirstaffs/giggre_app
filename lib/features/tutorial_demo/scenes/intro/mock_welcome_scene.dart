@@ -31,10 +31,10 @@ class MockWelcomeScene extends StatelessWidget {
           const SizedBox(height: 10),
           DemoFadeIn(
             delay: const Duration(milliseconds: 600),
-            child: const Text(
+            child: Text(
               'Need Help? Giggre it.\nWant Cash? Giggre it.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: kGold, fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
+              style: TextStyle(color: kGoldText, fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
             ),
           ),
           const SizedBox(height: 8),

@@ -213,7 +213,7 @@ class DeleteAccountService {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Optional — helps us improve.',
@@ -253,7 +253,7 @@ class DeleteAccountService {
                     decoration: InputDecoration(
                       hintText: 'Tell us more…',
                       hintStyle:
-                          const TextStyle(color: kSub, fontSize: 14),
+                          TextStyle(color: kSub, fontSize: 14),
                       filled: true,
                       fillColor: Theme.of(ctx).scaffoldBackgroundColor,
                       border: OutlineInputBorder(
@@ -276,11 +276,11 @@ class DeleteAccountService {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('Cancel', style: TextStyle(color: kSub)),
+              child: Text('Cancel', style: TextStyle(color: kSub)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, ''),
-              child: const Text('Skip', style: TextStyle(color: kSub)),
+              child: Text('Skip', style: TextStyle(color: kSub)),
             ),
             TextButton(
               onPressed: () {
@@ -289,10 +289,10 @@ class DeleteAccountService {
                     : selected ?? '';
                 Navigator.pop(ctx, reason);
               },
-              child: const Text(
+              child: Text(
                 'Continue',
                 style: TextStyle(
-                    color: Colors.redAccent, fontWeight: FontWeight.w600),
+                    color: kErrorText, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -341,20 +341,20 @@ class DeleteAccountService {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Your account deletion request will be submitted for admin review and approval. Once approved, your account will be scheduled for deletion.',
                   style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'The deletion process will be completed after 30 days from the date you submitted your request. After completion, your profile and account details cannot be restored.',
                   style: TextStyle(color: kSub, height: 1.5, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Your account will be permanently deactivated, and your identity will be anonymized in shared gig records and other related history data.',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: kErrorText,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -364,14 +364,14 @@ class DeleteAccountService {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel', style: TextStyle(color: kSub)),
+                child: Text('Cancel', style: TextStyle(color: kSub)),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text(
+                child: Text(
                   'Schedule Deletion',
                   style: TextStyle(
-                      color: Colors.redAccent, fontWeight: FontWeight.w600),
+                      color: kErrorText, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -419,7 +419,7 @@ class DeleteAccountService {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Enter your password to confirm account deletion.',
                 style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
               ),
@@ -433,7 +433,7 @@ class DeleteAccountService {
                     fontSize: 14),
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  labelStyle: const TextStyle(color: kSub, fontSize: 14),
+                  labelStyle: TextStyle(color: kSub, fontSize: 14),
                   filled: true,
                   fillColor: Theme.of(ctx).scaffoldBackgroundColor,
                   border: OutlineInputBorder(
@@ -453,15 +453,15 @@ class DeleteAccountService {
               if (localError.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(localError,
-                    style: const TextStyle(
-                        color: Colors.redAccent, fontSize: 12)),
+                    style: TextStyle(
+                        color: kErrorText, fontSize: 12)),
               ],
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel', style: TextStyle(color: kSub)),
+              child: Text('Cancel', style: TextStyle(color: kSub)),
             ),
             TextButton(
               onPressed: () async {
@@ -486,10 +486,10 @@ class DeleteAccountService {
                       'Authentication failed. Please try again.');
                 }
               },
-              child: const Text(
+              child: Text(
                 'Confirm',
                 style: TextStyle(
-                    color: Colors.redAccent, fontWeight: FontWeight.w600),
+                    color: kErrorText, fontWeight: FontWeight.w600),
               ),
             ),
           ],

@@ -85,7 +85,7 @@ class _GigPointsButtonState extends State<GigPointsButton> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
+                            Text(
                               'Gig Points',
                               maxLines: 1,
                               style: TextStyle(

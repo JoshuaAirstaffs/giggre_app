@@ -354,7 +354,7 @@ class _TaskTypeFieldState extends State<TaskTypeField> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 12),
                   child: Text(field.errorText!,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                      style: TextStyle(color: kErrorText, fontSize: 11)),
                 ),
             ],
           );

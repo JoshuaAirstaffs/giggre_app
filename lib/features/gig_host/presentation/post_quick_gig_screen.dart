@@ -657,7 +657,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -701,7 +701,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         actions: [
           IconButton(
             tooltip: 'Tutorial',
-            icon: const Icon(Icons.school_outlined, color: kSub, size: 22),
+            icon: Icon(Icons.school_outlined, color: kSub, size: 22),
             onPressed: () =>
                 context.read<TutorialController>().restart(quickGigFlow),
           ),
@@ -807,8 +807,8 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
                     },
                     prefix: Text(
                       '${CurrencyFormatter.symbol(_watchGigCurrency())} ',
-                      style: const TextStyle(
-                        color: kAmber,
+                      style: TextStyle(
+                        color: kAmberText,
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),
@@ -839,10 +839,10 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
                       RegExp(r'^\d+\.?\d{0,2}'),
                     ),
                   ],
-                  prefix: const Text(
+                  prefix: Text(
                     '~',
                     style: TextStyle(
-                      color: kAmber,
+                      color: kAmberText,
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1010,7 +1010,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
               if (dateSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledDate = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1057,7 +1057,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
               if (timeSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledTime = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1122,7 +1122,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _loadingLocation
-                      ? const Row(
+                      ? Row(
                           children: [
                             SizedBox(
                               width: 16,
@@ -1142,8 +1142,8 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
                       : hasError
                       ? Text(
                           _locationError!,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
+                          style: TextStyle(
+                            color: kErrorText,
                             fontSize: 13,
                           ),
                         )
@@ -1299,7 +1299,7 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
         ),
-        errorStyle: const TextStyle(color: Colors.redAccent, fontSize: 11),
+        errorStyle: TextStyle(color: kErrorText, fontSize: 11),
       ),
     );
   }
@@ -2187,7 +2187,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -2310,7 +2310,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                         color: onSurface.withValues(alpha: 0.4),
                         fontSize: 13,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
                         color: kSub,
                         size: 20,
@@ -2362,8 +2362,8 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                     ),
                     child: Text(
                       _searchError!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
+                      style: TextStyle(
+                        color: kErrorText,
                         fontSize: 12,
                       ),
                     ),
@@ -2414,7 +2414,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.location_on_outlined,
                                     size: 18,
                                     color: kSub,
@@ -2530,7 +2530,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _geocoding
-                            ? const Row(
+                            ? Row(
                                 children: [
                                   SizedBox(
                                     width: 14,
@@ -2577,7 +2577,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Lat: ${_picked.latitude.toStringAsFixed(6)}  Lng: ${_picked.longitude.toStringAsFixed(6)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: kSub,
                                       fontSize: 10,
                                     ),

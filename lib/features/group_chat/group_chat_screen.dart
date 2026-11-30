@@ -305,9 +305,9 @@ class _GroupChatScreenState extends State<GroupChatScreen>
                   Icons.flag_outlined,
                   color: Colors.redAccent,
                 ),
-                title: const Text(
+                title: Text(
                   'Report message',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: kErrorText),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);

@@ -65,8 +65,8 @@ class ToolchestCard extends StatelessWidget {
                           ),
                           child: Text(
                             '${skills.length}',
-                            style: const TextStyle(
-                              color: kAmber,
+                            style: TextStyle(
+                              color: kAmberText,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -78,7 +78,7 @@ class ToolchestCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -86,7 +86,7 @@ class ToolchestCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward_ios_rounded,
+            Icon(Icons.arrow_forward_ios_rounded,
                 color: kSub, size: 14),
           ],
         ),
@@ -102,7 +102,7 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           color: kSub,
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -211,7 +211,7 @@ class MenuRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: const TextStyle(color: kSub, fontSize: 11),
+                      style: TextStyle(color: kSub, fontSize: 11),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -222,7 +222,7 @@ class MenuRow extends StatelessWidget {
             if (trailing != null)
               trailing!
             else if (showArrow)
-              const Icon(Icons.arrow_forward_ios_rounded,
+              Icon(Icons.arrow_forward_ios_rounded,
                   color: kSub, size: 14),
           ],
         ),

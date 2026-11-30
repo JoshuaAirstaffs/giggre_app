@@ -12,6 +12,7 @@ import '../../../core/theme/profile_tab_theme.dart';
 import '../services/wallet_currency.dart';
 import '../services/wallet_requests_service.dart';
 import 'widgets/wallet_page_header.dart';
+import 'package:giggre_app/core/theme/app_colors.dart';
 
 /// Manual top up while online payment is postponed: the user pays one of
 /// Giggre's accounts outside the app, then submits the reference number
@@ -424,8 +425,8 @@ class _TopUpPaymentScreenState extends State<TopUpPaymentScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _error!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
+                        style: TextStyle(
+                          color: kErrorText,
                           fontSize: 13,
                         ),
                       ),

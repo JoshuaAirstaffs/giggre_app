@@ -268,7 +268,7 @@ class ReportService {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Report submitted. We review all reports within 24 hours.',
                         style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
                       ),
@@ -321,7 +321,7 @@ class ReportService {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         "Tell us what's wrong. Our team reviews reports separately from any blocking you do yourself.",
                         style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
                       ),
@@ -393,7 +393,7 @@ class ReportService {
                           decoration: InputDecoration(
                             hintText: 'What happened?',
                             hintStyle:
-                                const TextStyle(color: kSub, fontSize: 13),
+                                TextStyle(color: kSub, fontSize: 13),
                             filled: true,
                             fillColor: kBlue.withValues(alpha: 0.06),
                             // The ceiling is a guard, not a target — no need
@@ -429,7 +429,7 @@ class ReportService {
                         style: TextStyle(fontSize: 14, color: onSurface),
                         decoration: InputDecoration(
                           hintText: 'Additional details (optional)',
-                          hintStyle: const TextStyle(color: kSub, fontSize: 13),
+                          hintStyle: TextStyle(color: kSub, fontSize: 13),
                           filled: true,
                           fillColor: Colors.grey.withValues(alpha: 0.06),
                           border: OutlineInputBorder(
@@ -443,8 +443,8 @@ class ReportService {
                         const SizedBox(height: 12),
                         Text(
                           submitError!,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
+                          style: TextStyle(
+                            color: kErrorText,
                             fontSize: 12,
                           ),
                         ),
@@ -518,7 +518,7 @@ class ReportService {
                         width: double.infinity,
                         child: TextButton(
                           onPressed: submitting ? null : () => Navigator.pop(ctx),
-                          child: const Text(
+                          child: Text(
                             'Cancel',
                             style: TextStyle(color: kSub, fontSize: 15),
                           ),

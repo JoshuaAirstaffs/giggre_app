@@ -314,7 +314,7 @@ class _WorkerPaymentConfirmSheetState extends State<WorkerPaymentConfirmSheet> {
                         ),
                         Text(
                           'Verify payment from ${widget.hostName}',
-                          style: const TextStyle(color: kSub, fontSize: 12),
+                          style: TextStyle(color: kSub, fontSize: 12),
                         ),
                       ],
                     ),
@@ -357,7 +357,7 @@ class _WorkerPaymentConfirmSheetState extends State<WorkerPaymentConfirmSheet> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       'Cash Payment',
                       style: TextStyle(color: kSub, fontSize: 12),
                     ),
@@ -482,8 +482,8 @@ class _WorkerPaymentConfirmSheetState extends State<WorkerPaymentConfirmSheet> {
                       Expanded(
                         child: Text(
                           _errorMsg!,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
+                          style: TextStyle(
+                            color: kErrorText,
                             fontSize: 12,
                           ),
                         ),

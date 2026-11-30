@@ -21,17 +21,33 @@ class ThemeProvider extends ChangeNotifier {
     final savedIsDark = prefs.getBool(_prefsKey);
     if (savedIsDark == null) return;
     _mode = savedIsDark ? ThemeMode.dark : ThemeMode.light;
-    notifyListeners();
+    _applyMode();
   }
 
   Future<void> setDark(bool isDark) async {
     _mode = isDark ? ThemeMode.dark : ThemeMode.light;
-    notifyListeners();
+    _applyMode();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsKey, isDark);
   }
 
   void toggle() => setDark(!isDark);
+
+  // kSub, kGoldText, kAmberText and kErrorText read AppBrightness, not the
+  // Theme, so widgets that don't depend on the Theme wouldn't rebuild on a
+  // switch. Update the flag, then mark every element for one rebuild (the
+  // same thing a locale change does). Only runs when the mode changes.
+  void _applyMode() {
+    AppBrightness.isDark = isDark;
+    notifyListeners();
+    final root = WidgetsBinding.instance.rootElement;
+    if (root == null) return;
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(mark);
+    }
+    root.visitChildren(mark);
+  }
 
   static ThemeData get lightTheme => ThemeData(
         colorScheme: ColorScheme.fromSeed(

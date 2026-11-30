@@ -171,7 +171,7 @@ Future<void> showUserProfileSheet(
                             onBlocked != null
                                 ? '$name has been blocked and their application removed.'
                                 : '$name has been blocked. You won\'t see their content anymore, and they can\'t message you.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: kSub,
                               fontSize: 13,
                               height: 1.4,
@@ -264,7 +264,7 @@ Future<void> showUserProfileSheet(
                                                   ? '${summary.label} · '
                                                         '$completedGigs ${role == RateeRole.worker ? 'gigs done' : 'gigs hosted'}'
                                                   : summary.label,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 color: kSub,
                                                 fontSize: 13,
                                               ),
@@ -277,7 +277,7 @@ Future<void> showUserProfileSheet(
                                         const SizedBox(height: 4),
                                         Text(
                                           'Member since ${DateFormat('MMMM y').format(memberSince)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: kSub,
                                             fontSize: 12,
                                           ),
@@ -505,7 +505,7 @@ Future<void> showUserProfileSheet(
                                             DateFormat(
                                               'MMM d, y',
                                             ).format(g.completedAt),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: kSub,
                                               fontSize: 11,
                                             ),

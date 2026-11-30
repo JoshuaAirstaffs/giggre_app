@@ -355,7 +355,7 @@ class _HostGigCardState extends State<HostGigCard> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'This will permanently remove the gig. This cannot be undone.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: kSub, height: 1.55),
@@ -376,7 +376,7 @@ class _HostGigCardState extends State<HostGigCard> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text(
+                        child: Text(
                           'Keep',
                           style: TextStyle(color: kSub, fontSize: 15),
                         ),
@@ -394,10 +394,10 @@ class _HostGigCardState extends State<HostGigCard> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text(
+                        child: Text(
                           'Delete',
                           style: TextStyle(
-                            color: Colors.redAccent,
+                            color: kErrorText,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
@@ -889,7 +889,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
             widget.immediate
                 ? 'No worker has been assigned yet, so this gig will be cancelled right away. Please tell us why.'
                 : 'Your request will be reviewed by an admin before the gig is cancelled.',
-            style: const TextStyle(color: kSub, fontSize: 12),
+            style: TextStyle(color: kSub, fontSize: 12),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -939,7 +939,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
               Expanded(
                 child: TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Go Back', style: TextStyle(color: kSub)),
+                  child: Text('Go Back', style: TextStyle(color: kSub)),
                 ),
               ),
               const SizedBox(width: 8),

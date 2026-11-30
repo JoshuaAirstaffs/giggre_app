@@ -23,6 +23,7 @@ import '../../../core/services/gms_availability.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/map_style.dart';
 import '../../../core/widgets/entrance_animation.dart';
+import '../../../core/widgets/list_pager.dart';
 import 'post_quick_gig_screen.dart';
 import 'post_open_gig_screen.dart';
 import 'post_offered_gig_screen.dart';
@@ -292,10 +293,10 @@ class _GigHostScreenState extends State<GigHostScreen> {
                             builder: (_) => HostGigsScreen(uid: uid),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'See all',
                           style: TextStyle(
-                            color: kGold,
+                            color: kGoldText,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -987,6 +988,25 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
   List<Map<String, dynamic>> _quick = [], _open = [], _offered = [];
   bool _loading = true;
   StreamSubscription? _quickSub, _openSub, _offeredSub;
+  // Pagination (Option P): 10 active gigs per page with a numbered pager.
+  static const int _kPageSize = 10;
+  int _page = 0;
+  final _topKey = GlobalKey();
+
+  // Pager tap: show that page and bring the section heading back into view.
+  void _goToPage(int page) {
+    setState(() => _page = page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _topKey.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -1085,6 +1105,11 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
     final active = _active;
     if (active.isEmpty) return const SizedBox.shrink();
 
+    final pageCount = ListPager.pageCount(active.length, _kPageSize);
+    // A gig finishing can shrink the list: step back to the last page left.
+    if (_page > pageCount - 1) _page = pageCount - 1;
+    final pageItems = active.skip(_page * _kPageSize).take(_kPageSize).toList();
+
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Padding(
@@ -1096,6 +1121,7 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
             key: ValueKey('active-gigs-${widget.animationGeneration}'),
             type: EntranceAnimationType.fadeInSlideUp,
             child: Row(
+              key: _topKey,
               children: [
                 Container(
                   width: 7,
@@ -1118,15 +1144,24 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
             ),
           ),
           const SizedBox(height: 12),
-          ...active.asMap().entries.map(
+          ...pageItems.asMap().entries.map(
             (entry) => EntranceAnimation(
               key: ValueKey(
-                'active-gig-${entry.key}-${widget.animationGeneration}',
+                'active-gig-$_page-${entry.key}-${widget.animationGeneration}',
               ),
               type: EntranceAnimationType.fadeInSlideUp,
               delay: Duration(milliseconds: entry.key * 40),
               child: HostGigCard(data: entry.value, showActions: false),
             ),
+          ),
+          ListPager(
+            page: _page,
+            totalItems: active.length,
+            pageSize: _kPageSize,
+            accent: kGold,
+            onAccent: const Color(0xFF2A1A00),
+            noun: 'active gigs',
+            onPageChanged: _goToPage,
           ),
         ],
       ),
@@ -1267,7 +1302,7 @@ class _GigPreviewListState extends State<_GigPreviewList> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Use the post options above to create a gig.',
               textAlign: TextAlign.center,
               style: TextStyle(color: kSub, fontSize: 13),
@@ -2048,7 +2083,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                   const SizedBox(height: 4),
                   Text(
                     worker.skill,
-                    style: const TextStyle(color: kSub, fontSize: 13),
+                    style: TextStyle(color: kSub, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -2215,7 +2250,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                     style: TextStyle(color: onSurface, fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(color: kSub, fontSize: 11.5)),
+                  Text(subtitle, style: TextStyle(color: kSub, fontSize: 11.5)),
                 ],
               ),
             ),
@@ -2224,7 +2259,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                 onPressed: showWorkersInRangeList,
                 child: Text(
                   'See all (${sorted.list.length})',
-                  style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13),
+                  style: TextStyle(color: kGoldText, fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
           ],
@@ -2237,7 +2272,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: shown.isEmpty
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.symmetric(vertical: 20, horizontal: 12),
                   child: Text(
                     'Post a gig and workers will see it when they come online.',
@@ -2353,7 +2388,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Tap a worker to offer a gig',
                           style: TextStyle(color: kSub, fontSize: 11),
                         ),
@@ -2369,12 +2404,12 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                     children: [
                       const Icon(Icons.near_me_rounded, color: kAmber, size: 16),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(note, style: const TextStyle(color: kSub, fontSize: 12))),
+                      Expanded(child: Text(note, style: TextStyle(color: kSub, fontSize: 12))),
                     ],
                   ),
                 ),
               if (workers.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(24, 24, 24, 12),
                   child: Text(
                     'No one is online for gigs right now. Post a gig and workers will see it when they come online.',
@@ -2765,7 +2800,7 @@ class _StatCell extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: kSub, fontSize: 11)),
+        Text(label, style: TextStyle(color: kSub, fontSize: 11)),
       ],
     );
   }
@@ -2853,7 +2888,7 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
                   ? 'You\'ll set up the gig next, with ${w.name} already selected.'
                   : '${w.name} isn\'t in your Favorites yet — offers go to favorite workers, so we\'ll add them first.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kSub, fontSize: 13, height: 1.4),
+              style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
             ),
           ],
         ),
@@ -2861,7 +2896,7 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dCtx, false),
-            child: const Text('Cancel', style: TextStyle(color: kSub)),
+            child: Text('Cancel', style: TextStyle(color: kSub)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dCtx, true),
@@ -2948,7 +2983,7 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.work_outline_rounded,
                       color: kSub,
                       size: 12,
@@ -2957,7 +2992,7 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
                     Flexible(
                       child: Text(
                         w.skill,
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -3005,13 +3040,13 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
                     const SizedBox(width: 3),
                     Text(
                       _loading ? '—' : '$_completedGigs done',
-                      style: const TextStyle(color: kSub, fontSize: 12),
+                      style: TextStyle(color: kSub, fontSize: 12),
                     ),
                     if (widget.distanceLabel != null) ...[
                       const SizedBox(width: 10),
-                      const Icon(Icons.near_me_rounded, color: kSub, size: 12),
+                      Icon(Icons.near_me_rounded, color: kSub, size: 12),
                       const SizedBox(width: 3),
-                      Text(widget.distanceLabel!, style: const TextStyle(color: kSub, fontSize: 12)),
+                      Text(widget.distanceLabel!, style: TextStyle(color: kSub, fontSize: 12)),
                     ],
                   ],
                 ),
@@ -3065,20 +3100,20 @@ class _TemplatesSheet extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        content: const Text(
+        content: Text(
           'Remove this template?',
           style: TextStyle(color: kSub, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep', style: TextStyle(color: kSub)),
+            child: Text('Keep', style: TextStyle(color: kSub)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
+            child: Text(
               'Delete',
-              style: TextStyle(color: Colors.redAccent),
+              style: TextStyle(color: kErrorText),
             ),
           ),
         ],
@@ -3193,7 +3228,7 @@ class _TemplatesSheet extends StatelessWidget {
                           ),
                           Text(
                             '${templates.length} template${templates.length != 1 ? 's' : ''}',
-                            style: const TextStyle(color: kSub, fontSize: 12),
+                            style: TextStyle(color: kSub, fontSize: 12),
                           ),
                         ],
                       ),
@@ -3239,7 +3274,7 @@ class _TemplatesSheet extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Fill in a gig form and tap\n"Save as Template" to reuse it later.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -3346,8 +3381,8 @@ class _TemplatesSheet extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   CurrencyFormatter.format(t.budget, t.currencyCode),
-                  style: const TextStyle(
-                    color: kAmber,
+                  style: TextStyle(
+                    color: kAmberText,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -3364,7 +3399,7 @@ class _TemplatesSheet extends StatelessWidget {
                   Flexible(
                     child: Text(
                       t.skillRequired,
-                      style: const TextStyle(color: kSub, fontSize: 11),
+                      style: TextStyle(color: kSub, fontSize: 11),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -3375,7 +3410,7 @@ class _TemplatesSheet extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 t.title,
-                style: const TextStyle(color: kSub, fontSize: 12),
+                style: TextStyle(color: kSub, fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

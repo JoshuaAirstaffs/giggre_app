@@ -774,7 +774,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'This worker will be selected for the gig and notified to get started.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: kSub, height: 1.55),
@@ -795,7 +795,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text(
+                        child: Text(
                           'Cancel',
                           style: TextStyle(color: kSub, fontSize: 15),
                         ),
@@ -1060,7 +1060,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                           '${remaining == 1 ? '' : 's'} will stop accepting '
                           'applicants.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: kSub, height: 1.55),
+                style: TextStyle(fontSize: 13, color: kSub, height: 1.55),
               ),
               const SizedBox(height: 22),
               const Divider(height: 0.5, thickness: 0.5),
@@ -1078,7 +1078,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text(
+                        child: Text(
                           'Cancel',
                           style: TextStyle(color: kSub, fontSize: 15),
                         ),
@@ -1187,7 +1187,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                 "applicants for good — this can't be undone. To bring "
                 'someone on for this job later, use "Post Again" instead.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: kSub, height: 1.55),
+                style: TextStyle(fontSize: 13, color: kSub, height: 1.55),
               ),
               const SizedBox(height: 22),
               const Divider(height: 0.5, thickness: 0.5),
@@ -1205,7 +1205,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                           ),
                         ),
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text(
+                        child: Text(
                           'Cancel',
                           style: TextStyle(color: kSub, fontSize: 15),
                         ),
@@ -4326,9 +4326,9 @@ class _ApplicantTileState extends State<_ApplicantTile> {
                                 fontSize: 10.5,
                               ),
                               children: [
-                                const TextSpan(
+                                TextSpan(
                                   text: '★ ',
-                                  style: TextStyle(color: kGold),
+                                  style: TextStyle(color: kGoldText),
                                 ),
                                 TextSpan(
                                   text:
@@ -5118,8 +5118,8 @@ class _WorkerSlotCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       _slotCancellationRequesterLabel(worker),
-                      style: const TextStyle(
-                        color: kAmber,
+                      style: TextStyle(
+                        color: kAmberText,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -5715,7 +5715,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
             widget.immediate
                 ? 'No worker has been assigned yet, so this gig will be cancelled right away. Please tell us why.'
                 : 'Your request will be reviewed by an admin before the gig is cancelled.',
-            style: const TextStyle(color: kSub, fontSize: 12),
+            style: TextStyle(color: kSub, fontSize: 12),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -5765,7 +5765,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
               Expanded(
                 child: TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Go Back', style: TextStyle(color: kSub)),
+                  child: Text('Go Back', style: TextStyle(color: kSub)),
                 ),
               ),
               const SizedBox(width: 8),

@@ -419,8 +419,8 @@ class ActiveGigProgressCard extends StatelessWidget {
                             cancelRequestedByHost
                                 ? 'The host requested to cancel this gig — admin is reviewing it.'
                                 : 'Cancellation pending — admin is reviewing your request.',
-                            style: const TextStyle(
-                                color: kAmber,
+                            style: TextStyle(
+                                color: kAmberText,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600),
                           ),

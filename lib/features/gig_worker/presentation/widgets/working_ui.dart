@@ -1714,7 +1714,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Your request will be reviewed by an admin before the gig is cancelled.',
             style: TextStyle(color: kSub, fontSize: 12),
           ),
@@ -1766,7 +1766,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
               Expanded(
                 child: TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Go Back', style: TextStyle(color: kSub)),
+                  child: Text('Go Back', style: TextStyle(color: kSub)),
                 ),
               ),
               const SizedBox(width: 8),

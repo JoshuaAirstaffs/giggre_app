@@ -60,7 +60,7 @@ class _TemplateNameDialogState extends State<TemplateNameDialog> {
                 color: onSurface, fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Give your template a name for quick reuse.',
             style: TextStyle(color: kSub, fontSize: 12),
           ),
@@ -98,7 +98,7 @@ class _TemplateNameDialogState extends State<TemplateNameDialog> {
               Expanded(
                 child: TextButton(
                   onPressed: () => Navigator.pop(context, null),
-                  child: const Text('Cancel', style: TextStyle(color: kSub)),
+                  child: Text('Cancel', style: TextStyle(color: kSub)),
                 ),
               ),
               const SizedBox(width: 8),

@@ -142,7 +142,7 @@ class _UnverifiedLimitProgressCardState
           color: const Color(0xFF1F2937),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.all(4),
           child: Icon(
             Icons.info_outline_rounded,
@@ -159,7 +159,7 @@ class _UnverifiedLimitProgressCardState
               children: [
                 Icon(Icons.shield_outlined, size: 16, color: barColor),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   'Unverified earning limit',
                   style: TextStyle(
                     color: kSub,
@@ -194,7 +194,7 @@ class _UnverifiedLimitProgressCardState
                   ),
                   TextSpan(
                     text: '  of ${money(max)}',
-                    style: const TextStyle(color: kSub, fontSize: 13),
+                    style: TextStyle(color: kSub, fontSize: 13),
                   ),
                 ],
               ),
@@ -227,7 +227,7 @@ class _UnverifiedLimitProgressCardState
               const SizedBox(height: 2),
               Text(
                 'Includes ${money(usage.hostUsd)} paid for gigs you hosted',
-                style: const TextStyle(color: kSub, fontSize: 11),
+                style: TextStyle(color: kSub, fontSize: 11),
               ),
             ],
             const SizedBox(height: 10),
@@ -240,7 +240,7 @@ class _UnverifiedLimitProgressCardState
                         : reached
                             ? "Verify your account to keep applying for gigs."
                             : 'Verify your account to remove this limit.',
-                    style: const TextStyle(color: kSub, fontSize: 11.5),
+                    style: TextStyle(color: kSub, fontSize: 11.5),
                   ),
                 ),
                 if (!pending) ...[

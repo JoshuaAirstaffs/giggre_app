@@ -208,9 +208,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen>
                   Icons.delete_outline_rounded,
                   color: Colors.redAccent,
                 ),
-                title: const Text(
+                title: Text(
                   'Remove photo',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: kErrorText),
                 ),
                 onTap: () => Navigator.pop(ctx, 'remove'),
               ),
@@ -310,9 +310,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen>
                   Icons.person_remove_outlined,
                   color: Colors.redAccent,
                 ),
-                title: const Text(
+                title: Text(
                   'Remove from group',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: kErrorText),
                 ),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -621,10 +621,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen>
                             Icons.logout_rounded,
                             color: Colors.redAccent,
                           ),
-                          title: const Text(
+                          title: Text(
                             'Leave group',
                             style: TextStyle(
-                              color: Colors.redAccent,
+                              color: kErrorText,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -639,10 +639,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen>
                               Icons.delete_outline_rounded,
                               color: Colors.redAccent,
                             ),
-                            title: const Text(
+                            title: Text(
                               'Delete group',
                               style: TextStyle(
-                                color: Colors.redAccent,
+                                color: kErrorText,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

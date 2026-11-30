@@ -1568,7 +1568,7 @@ class _FormsState extends State<_Forms> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Optional · up to $_kMaxContactFiles files (photos 10MB, videos 50MB, documents 20MB)',
               style: TextStyle(fontSize: 11, color: kSub),
             ),
@@ -1605,7 +1605,7 @@ class _FormsState extends State<_Forms> {
                     const SizedBox(width: 6),
                     Text(
                       _contactSizeLabel(_attachments[i].size),
-                      style: const TextStyle(fontSize: 11, color: kSub),
+                      style: TextStyle(fontSize: 11, color: kSub),
                     ),
                     IconButton(
                       tooltip: 'Remove ${_attachments[i].name}',

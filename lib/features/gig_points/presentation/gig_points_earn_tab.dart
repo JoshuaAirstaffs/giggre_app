@@ -31,13 +31,13 @@ class GigPointsEarnTab extends StatelessWidget {
                       child: SkeletonList(count: 3, circle: false, padding: EdgeInsets.zero),
                     )
                   : c == null
-                  ? const Text(
+                  ? Text(
                       "Couldn't load the current reward values. Pull down to "
                       'retry.',
                       style: TextStyle(color: kSub, fontSize: 13),
                     )
                   : !c.enabled
-                  ? const Text(
+                  ? Text(
                       'Gig Points rewards are paused right now. Points you '
                       'already have are safe.',
                       style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
@@ -81,7 +81,7 @@ class GigPointsEarnTab extends StatelessWidget {
                             if (!c.hasAnyTypeReward)
                               'Standard rewards aren\'t set up yet.',
                           ].join(' '),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: kSub,
                             fontSize: 12,
                             height: 1.4,
@@ -174,7 +174,7 @@ class _RewardTile extends StatelessWidget {
           ),
           Text(
             p == null ? 'not set' : 'pts',
-            style: const TextStyle(color: kSub, fontSize: 11),
+            style: TextStyle(color: kSub, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
@@ -262,7 +262,7 @@ class _Steps extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           body,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: kSub,
                             fontSize: 12.5,
                             height: 1.35,
@@ -319,7 +319,7 @@ class RewardStageLegend extends StatelessWidget {
                                   'available balance.'
                             : '${stage.explanation} Not part of your '
                                   'available balance.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: kSub,
                           fontSize: 12.5,
                           height: 1.35,
@@ -364,7 +364,7 @@ Future<void> showGigPointsInfoSheet(BuildContext context) {
             const SizedBox(height: 2),
             Text(
               body,
-              style: const TextStyle(color: kSub, fontSize: 13, height: 1.4),
+              style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
             ),
           ],
         ),

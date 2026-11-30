@@ -187,7 +187,7 @@ class _CelebrationCard extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kSub, fontSize: 13, height: 1.4),
+              style: TextStyle(color: kSub, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 22),
             SizedBox(

@@ -305,8 +305,8 @@ class _SectionLabel extends StatelessWidget {
       children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
-            color: kGold,
+          style: TextStyle(
+            color: kGoldText,
             fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.6,

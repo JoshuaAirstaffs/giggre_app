@@ -105,7 +105,7 @@ class _AdminGigConfigSheetState extends State<AdminGigConfigSheet> {
                               color: onSurface,
                               fontSize: 16,
                               fontWeight: FontWeight.bold)),
-                      const Text('Admin-managed settings',
+                      Text('Admin-managed settings',
                           style: TextStyle(color: kSub, fontSize: 11)),
                     ],
                   ),
@@ -173,7 +173,7 @@ class _AdminGigConfigSheetState extends State<AdminGigConfigSheet> {
       ),
       if (tiers.isNotEmpty) ...[
         const SizedBox(height: 12),
-        const Text('Suspension Tiers',
+        Text('Suspension Tiers',
             style: TextStyle(
                 color: kSub, fontSize: 11, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -315,7 +315,7 @@ class _ConfigRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(label,
-                style: const TextStyle(color: kSub, fontSize: 12)),
+                style: TextStyle(color: kSub, fontSize: 12)),
           ),
           Text(value,
               style: TextStyle(
@@ -368,8 +368,8 @@ class _TierRow extends StatelessWidget {
             ),
             child: Center(
               child: Text('$tier',
-                  style: const TextStyle(
-                      color: Colors.redAccent,
+                  style: TextStyle(
+                      color: kErrorText,
                       fontSize: 10,
                       fontWeight: FontWeight.bold)),
             ),
@@ -377,11 +377,11 @@ class _TierRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text('After $trigger declines',
-                style: const TextStyle(color: kSub, fontSize: 11)),
+                style: TextStyle(color: kSub, fontSize: 11)),
           ),
           Text('$duration min suspension',
-              style: const TextStyle(
-                  color: Colors.redAccent,
+              style: TextStyle(
+                  color: kErrorText,
                   fontSize: 11,
                   fontWeight: FontWeight.w600)),
         ],
@@ -398,7 +398,7 @@ class _EmptyRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Text('No config available',

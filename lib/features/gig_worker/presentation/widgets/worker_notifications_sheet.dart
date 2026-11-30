@@ -439,7 +439,7 @@ class _WorkerNotificationsSheetState
                           : Colors.grey.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text('Last 30 min',
+                    child: Text('Last 30 min',
                         style: TextStyle(
                             color: kSub,
                             fontSize: 10,
@@ -466,13 +466,13 @@ class _WorkerNotificationsSheetState
                           size: 56,
                           color: kSub.withValues(alpha: 0.3)),
                       const SizedBox(height: 12),
-                      const Text('All quiet right now',
+                      Text('All quiet right now',
                           style: TextStyle(
                               color: kSub,
                               fontSize: 14,
                               fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
-                      const Text('Gig updates will appear here',
+                      Text('Gig updates will appear here',
                           style:
                               TextStyle(color: kSub, fontSize: 12)),
                     ],
@@ -655,13 +655,13 @@ class _ActivityTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(_fmtTime(item.timestamp),
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: kSub, fontSize: 10)),
                   ],
                 ),
                 const SizedBox(height: 3),
                 Text(item.body,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: kSub, fontSize: 12, height: 1.4)),
                 const SizedBox(height: 6),
                 Container(

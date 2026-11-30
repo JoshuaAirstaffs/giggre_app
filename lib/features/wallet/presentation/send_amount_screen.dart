@@ -11,6 +11,7 @@ import '../../../core/theme/profile_tab_theme.dart';
 import '../services/wallet_currency.dart';
 import '../services/wallet_requests_service.dart';
 import 'widgets/wallet_page_header.dart';
+import 'package:giggre_app/core/theme/app_colors.dart';
 
 /// Amount + confirm for Send. The request goes to a Giggre admin; the
 /// amount is taken from the sender's wallet right away (on hold) and is
@@ -346,8 +347,8 @@ class _SendAmountScreenState extends State<SendAmountScreen> {
                         if (_error != null)
                           Text(
                             _error!,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
+                            style: TextStyle(
+                              color: kErrorText,
                               fontSize: 13,
                             ),
                           ),

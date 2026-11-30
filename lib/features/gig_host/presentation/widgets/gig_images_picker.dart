@@ -187,7 +187,7 @@ class GigImagesPicker extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             '${files.length}/${GigImagesController.maxImages}',
-                            style: const TextStyle(color: kSub, fontSize: 11),
+                            style: TextStyle(color: kSub, fontSize: 11),
                           ),
                         ],
                       ),
@@ -242,7 +242,7 @@ class GigImagesStrip extends StatelessWidget {
                   width: height * 1.3,
                   height: height,
                   color: Colors.black12,
-                  child: const Icon(Icons.broken_image_outlined, color: kSub),
+                  child: Icon(Icons.broken_image_outlined, color: kSub),
                 ),
               ),
             ),

@@ -299,7 +299,7 @@ class _PointsRequestSheetState extends State<PointsRequestSheet> {
             Text(
               'Available points: ${_n(widget.availablePoints)}  ·  '
               'GigCash: ${widget.wallet == null ? '–' : formatCash(_walletBal, _ccy)}',
-              style: const TextStyle(color: kSub, fontSize: 12.5),
+              style: TextStyle(color: kSub, fontSize: 12.5),
             ),
           ],
         ),
@@ -349,7 +349,7 @@ class _PointsRequestSheetState extends State<PointsRequestSheet> {
             Expanded(
               child: Text(
                 _toCash ? 'You receive' : 'It costs',
-                style: const TextStyle(color: kSub, fontSize: 13),
+                style: TextStyle(color: kSub, fontSize: 13),
               ),
             ),
             Text(
@@ -426,7 +426,7 @@ class _PointsRequestSheetState extends State<PointsRequestSheet> {
                       width: 128,
                       child: Text(
                         k,
-                        style: const TextStyle(color: kSub, fontSize: 13),
+                        style: TextStyle(color: kSub, fontSize: 13),
                       ),
                     ),
                     Expanded(
@@ -460,7 +460,7 @@ class _PointsRequestSheetState extends State<PointsRequestSheet> {
         const SizedBox(height: 12),
         Text(
           _submitError!,
-          style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+          style: TextStyle(color: kErrorText, fontSize: 13),
         ),
       ],
       const SizedBox(height: 16),

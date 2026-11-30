@@ -969,7 +969,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -1010,7 +1010,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
           if (_tutorialAvailable)
             IconButton(
               tooltip: 'Tutorial',
-              icon: const Icon(Icons.school_outlined, color: kSub, size: 22),
+              icon: Icon(Icons.school_outlined, color: kSub, size: 22),
               onPressed: () =>
                   context.read<TutorialController>().restart(offeredGigFlow),
             ),
@@ -1027,7 +1027,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
                 // ── Gig Worker ────────────────────────────────────
                 _SectionLabel('Gig Worker', required: true),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Select the worker you want to offer this gig to',
                   style: TextStyle(color: kSub, fontSize: 12),
                 ),
@@ -1346,7 +1346,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: !hasWorker
-                  ? const Text(
+                  ? Text(
                       'Search by name or ID...',
                       style: TextStyle(color: kSub, fontSize: 14),
                     )
@@ -1366,7 +1366,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
                         if (_selectedWorkers.single.email.isNotEmpty)
                           Text(
                             _selectedWorkers.single.email,
-                            style: const TextStyle(color: kSub, fontSize: 11),
+                            style: TextStyle(color: kSub, fontSize: 11),
                             overflow: TextOverflow.ellipsis,
                           ),
                       ],
@@ -1573,15 +1573,15 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
           dropdownColor: cardColor,
           hint: Text(
             hintText,
-            style: const TextStyle(color: kSub, fontSize: 14),
+            style: TextStyle(color: kSub, fontSize: 14),
           ),
           icon: _loadingWorkerSkills
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(color: kSub, strokeWidth: 2),
                 )
-              : const Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
+              : Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
           style: TextStyle(color: onSurface, fontSize: 14),
           items: enabled
               ? [
@@ -1649,7 +1649,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
           value: _experienceLevel,
           isExpanded: true,
           dropdownColor: cardColor,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: kSub),
           style: TextStyle(color: onSurface, fontSize: 14),
           items: _kLevels.map((level) {
             final lvValue = level.$1;
@@ -1675,7 +1675,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
                       '• $lvSub',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kSub, fontSize: 12),
+                      style: TextStyle(color: kSub, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1810,7 +1810,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
               if (dateSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledDate = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1858,7 +1858,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
               if (timeSet)
                 GestureDetector(
                   onTap: () => setState(() => _scheduledTime = null),
-                  child: const Icon(
+                  child: Icon(
                     Icons.close_rounded,
                     color: kSub,
                     size: 14,
@@ -1920,7 +1920,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _loadingLocation
-                    ? const Row(
+                    ? Row(
                         children: [
                           SizedBox(
                             width: 16,
@@ -1940,8 +1940,8 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
                     : hasError
                     ? Text(
                         _locationError!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
+                        style: TextStyle(
+                          color: kErrorText,
                           fontSize: 13,
                         ),
                       )
@@ -2094,7 +2094,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
         ),
-        errorStyle: const TextStyle(color: Colors.redAccent, fontSize: 11),
+        errorStyle: TextStyle(color: kErrorText, fontSize: 11),
       ),
     );
   }
@@ -2351,7 +2351,7 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'From your favorites · or search by worker ID',
                       style: TextStyle(color: kSub, fontSize: 12),
                     ),
@@ -2398,14 +2398,14 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                 horizontal: 14,
                 vertical: 12,
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search_rounded,
                 color: kSub,
                 size: 20,
               ),
               suffixIcon: hasQuery
                   ? IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
                         color: kSub,
                         size: 18,
@@ -2448,7 +2448,7 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                           hasQuery
                               ? 'No worker found'
                               : 'No favorite workers yet',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: kSub,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -2459,7 +2459,7 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                           hasQuery
                               ? 'Check the worker ID and try again'
                               : 'Add workers to favorites from your gig history',
-                          style: const TextStyle(color: kSub, fontSize: 12),
+                          style: TextStyle(color: kSub, fontSize: 12),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -2491,7 +2491,7 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                         ),
                       ],
                       if (_uidSearching)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(
                             child: Row(
@@ -2519,7 +2519,7 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
                           padding: const EdgeInsets.only(bottom: 8, top: 4),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.search_rounded,
                                 color: kSub,
                                 size: 14,
@@ -2636,7 +2636,7 @@ class _WorkerTile extends StatelessWidget {
                   const SizedBox(width: 2),
                   Text(
                     worker.summary.shortLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: kSub,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -2646,7 +2646,7 @@ class _WorkerTile extends StatelessWidget {
                     worker.summary.hasRatings
                         ? ' (${worker.summary.count})'
                         : '',
-                    style: const TextStyle(color: kSub, fontSize: 11),
+                    style: TextStyle(color: kSub, fontSize: 11),
                   ),
                   const SizedBox(width: 8),
                   const Icon(
@@ -2657,14 +2657,14 @@ class _WorkerTile extends StatelessWidget {
                   const SizedBox(width: 2),
                   Text(
                     '${worker.completedGigs} completed',
-                    style: const TextStyle(color: kSub, fontSize: 11),
+                    style: TextStyle(color: kSub, fontSize: 11),
                   ),
                 ],
               ),
               if (worker.email.isNotEmpty)
                 Text(
                   worker.email,
-                  style: const TextStyle(color: kSub, fontSize: 11),
+                  style: TextStyle(color: kSub, fontSize: 11),
                 ),
             ],
           ),
@@ -3484,7 +3484,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
         backgroundColor: bgColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -3605,7 +3605,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                         color: onSurface.withValues(alpha: 0.4),
                         fontSize: 13,
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
                         color: kSub,
                         size: 20,
@@ -3657,8 +3657,8 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                     ),
                     child: Text(
                       _searchError!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
+                      style: TextStyle(
+                        color: kErrorText,
                         fontSize: 12,
                       ),
                     ),
@@ -3709,7 +3709,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.location_on_outlined,
                                     size: 18,
                                     color: kSub,
@@ -3816,7 +3816,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _geocoding
-                            ? const Row(
+                            ? Row(
                                 children: [
                                   SizedBox(
                                     width: 14,
@@ -3863,7 +3863,7 @@ class _MapPickerScreenState extends State<_MapPickerScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Lat: ${_picked.latitude.toStringAsFixed(6)}  Lng: ${_picked.longitude.toStringAsFixed(6)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: kSub,
                                       fontSize: 10,
                                     ),
@@ -4013,7 +4013,7 @@ class _SuccessSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Your offer has been sent to the worker.\nThey will be notified shortly.',
             textAlign: TextAlign.center,
             style: TextStyle(color: kSub, fontSize: 13, height: 1.5),

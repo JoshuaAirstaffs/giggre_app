@@ -162,7 +162,7 @@ class _InterestedWorkerRow extends StatelessWidget {
             backgroundColor: kGold.withValues(alpha: 0.15),
             child: Text(
               worker.name.isNotEmpty ? worker.name[0] : '?',
-              style: const TextStyle(color: kGold, fontWeight: FontWeight.w800),
+              style: TextStyle(color: kGoldText, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(width: 10),
@@ -187,7 +187,7 @@ class _InterestedWorkerRow extends StatelessWidget {
                   text: TextSpan(
                     style: const TextStyle(color: dMuted, fontSize: 10.5),
                     children: [
-                      const TextSpan(text: '★ ', style: TextStyle(color: kGold)),
+                      TextSpan(text: '★ ', style: TextStyle(color: kGoldText)),
                       TextSpan(
                         text:
                             '${applicant.rating.toStringAsFixed(1)} (${applicant.ratingCount}) · ${applicant.completedGigs} gigs done',

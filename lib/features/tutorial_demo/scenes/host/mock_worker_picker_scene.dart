@@ -105,7 +105,7 @@ class _WorkerRow extends StatelessWidget {
             backgroundColor: kGold.withValues(alpha: 0.15),
             child: Text(
               worker.name.isNotEmpty ? worker.name[0] : '?',
-              style: const TextStyle(color: kGold, fontWeight: FontWeight.w800),
+              style: TextStyle(color: kGoldText, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(width: 10),

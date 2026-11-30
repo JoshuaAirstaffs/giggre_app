@@ -233,7 +233,7 @@ class _GigPointsScreenState extends State<GigPointsScreen> {
                   ),
                 ),
                 if (h.isFromCache)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(left: 8),
                     child: Tooltip(
                       message: 'Offline — showing saved activity',

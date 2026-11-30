@@ -418,7 +418,7 @@ class _Stat extends StatelessWidget {
           child: Text(value, style: TextStyle(color: color, fontSize: 16.5, fontWeight: FontWeight.w800)),
         ),
         const SizedBox(height: 2),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub, fontSize: 11.5)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: kSub, fontSize: 11.5)),
       ],
     ),
   );
@@ -543,7 +543,7 @@ List<Widget> walletActivitySlivers(
             ),
           ),
           if (fromCache)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 8),
               child: Tooltip(
                 message: 'Offline — showing saved activity',
@@ -620,7 +620,7 @@ List<Widget> walletActivitySlivers(
               padding: EdgeInsets.fromLTRB(4, i == 0 ? 4 : 16, 4, 8),
               child: Text(
                 row.toUpperCase(),
-                style: const TextStyle(color: kSub, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.6),
+                style: TextStyle(color: kSub, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.6),
               ),
             );
           }
@@ -651,7 +651,7 @@ List<Widget> walletActivitySlivers(
                 onPressed: onLoadMore,
                 child: Text('Load more', style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
               )
-            : const Text("You're all caught up.", style: TextStyle(color: kSub, fontSize: 12)),
+            : Text("You're all caught up.", style: TextStyle(color: kSub, fontSize: 12)),
       ),
     )),
   ];
@@ -713,7 +713,7 @@ class WalletActivityTile extends StatelessWidget {
                       style: TextStyle(color: onSurface, fontSize: 14.5, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 3),
-                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub, fontSize: 12)),
+                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: kSub, fontSize: 12)),
                   ],
                 ),
               ),
@@ -826,7 +826,7 @@ class _GroupLabel extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(color: kSub, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.6),
+      style: TextStyle(color: kSub, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.6),
     ),
   );
 }
@@ -866,7 +866,7 @@ class _WalletRequestTileState extends State<WalletRequestTile> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Cancel request', style: TextStyle(color: Colors.redAccent)),
+            child: Text('Cancel request', style: TextStyle(color: kErrorText)),
           ),
         ],
       ),
@@ -941,7 +941,7 @@ class _WalletRequestTileState extends State<WalletRequestTile> {
                       style: TextStyle(color: onSurface, fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     if (subtitle.isNotEmpty)
-                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kSub, fontSize: 12)),
+                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: kSub, fontSize: 12)),
                   ],
                 ),
               ),
@@ -980,7 +980,7 @@ class _WalletRequestTileState extends State<WalletRequestTile> {
                     Clipboard.setData(ClipboardData(text: r.payoutReference!));
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
                   },
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(4),
                     child: Icon(Icons.copy_rounded, size: 16, color: kSub),
                   ),
@@ -990,7 +990,7 @@ class _WalletRequestTileState extends State<WalletRequestTile> {
           ],
           if (r.decisionNote?.isNotEmpty == true) ...[
             const SizedBox(height: 8),
-            Text('Reason: ${r.decisionNote}', style: const TextStyle(color: kSub, fontSize: 12, height: 1.35)),
+            Text('Reason: ${r.decisionNote}', style: TextStyle(color: kSub, fontSize: 12, height: 1.35)),
           ],
           if (r.isPending)
             Row(
@@ -1004,14 +1004,14 @@ class _WalletRequestTileState extends State<WalletRequestTile> {
                                 ? 'On hold for pickup. Bring a valid ID.'
                                 : 'On hold until Giggre pays it out.'
                             : 'Giggre is confirming your payment.',
-                    style: const TextStyle(color: kSub, fontSize: 12),
+                    style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ),
                 TextButton(
                   onPressed: _cancelling ? null : _cancel,
                   child: _cancelling
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Cancel', style: TextStyle(color: Colors.redAccent)),
+                      : Text('Cancel', style: TextStyle(color: kErrorText)),
                 ),
               ],
             ),
@@ -1135,7 +1135,7 @@ class _InfoCard extends StatelessWidget {
                       style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                   ),
-                  Expanded(child: Text(s, style: const TextStyle(color: kSub, fontSize: 13, height: 1.4))),
+                  Expanded(child: Text(s, style: TextStyle(color: kSub, fontSize: 13, height: 1.4))),
                 ],
               ),
             ),
@@ -1164,7 +1164,7 @@ Future<void> showWalletInfoSheet(BuildContext context) {
           children: [
             Text(title, style: TextStyle(color: onSurface, fontSize: 13.5, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(body, style: const TextStyle(color: kSub, fontSize: 13, height: 1.4)),
+            Text(body, style: TextStyle(color: kSub, fontSize: 13, height: 1.4)),
           ],
         ),
       );
@@ -1222,7 +1222,7 @@ class WalletEmpty extends StatelessWidget {
           child: Icon(icon, color: accent, size: 28),
         ),
         const SizedBox(height: 12),
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: kSub, fontSize: 13, height: 1.45)),
+        Text(text, textAlign: TextAlign.center, style: TextStyle(color: kSub, fontSize: 13, height: 1.45)),
         if (actionLabel != null && onAction != null)
           TextButton(
             onPressed: onAction,

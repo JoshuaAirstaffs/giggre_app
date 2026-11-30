@@ -234,7 +234,7 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
                     'Deleting your account is permanent and cannot be undone. All your data, including your worker profile, will be removed from Giggre.',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: kSub, fontSize: 12, height: 1.6),
                   ),
                 ),
@@ -308,7 +308,7 @@ class _QuickGigStatusCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Decline Count',
+                    Text('Decline Count',
                         style: TextStyle(color: kSub, fontSize: 12)),
                     const SizedBox(height: 2),
                     Text(declinesFree,
@@ -352,7 +352,7 @@ class _QuickGigStatusCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Suspension',
+                    Text('Suspension',
                         style: TextStyle(color: kSub, fontSize: 12)),
                     const SizedBox(height: 2),
                     Text(
@@ -482,7 +482,7 @@ class _ConfigSection extends StatelessWidget {
       ),
       if (tiers.isNotEmpty) ...[
         const SizedBox(height: 10),
-        const Text('Suspension Tiers',
+        Text('Suspension Tiers',
             style: TextStyle(
                 color: kSub, fontSize: 11, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -545,7 +545,7 @@ class _ConfigSection extends StatelessWidget {
     ];
   }
 
-  Widget _noData() => const Padding(
+  Widget _noData() => Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child:
             Text('No config available', style: TextStyle(color: kSub, fontSize: 12)),
@@ -630,7 +630,7 @@ class _ConfigRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
               child: Text(label,
-                  style: const TextStyle(color: kSub, fontSize: 12))),
+                  style: TextStyle(color: kSub, fontSize: 12))),
           Text(value,
               style: TextStyle(
                   color: onSurface,
@@ -682,8 +682,8 @@ class _TierRow extends StatelessWidget {
             ),
             child: Center(
               child: Text('$tier',
-                  style: const TextStyle(
-                      color: Colors.redAccent,
+                  style: TextStyle(
+                      color: kErrorText,
                       fontSize: 10,
                       fontWeight: FontWeight.bold)),
             ),
@@ -691,11 +691,11 @@ class _TierRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text('After $trigger declines',
-                style: const TextStyle(color: kSub, fontSize: 11)),
+                style: TextStyle(color: kSub, fontSize: 11)),
           ),
           Text('$duration min suspension',
-              style: const TextStyle(
-                  color: Colors.redAccent,
+              style: TextStyle(
+                  color: kErrorText,
                   fontSize: 11,
                   fontWeight: FontWeight.w600)),
         ],

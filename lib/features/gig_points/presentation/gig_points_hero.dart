@@ -452,7 +452,7 @@ class _Stat extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: kSub, fontSize: 11.5),
+            style: TextStyle(color: kSub, fontSize: 11.5),
           ),
         ],
       ),

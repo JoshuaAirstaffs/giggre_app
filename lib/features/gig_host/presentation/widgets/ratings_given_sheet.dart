@@ -120,7 +120,7 @@ class _RatingsGivenSheetState extends State<RatingsGivenSheet> {
                               fontWeight: FontWeight.bold)),
                       Text(
                         _loading ? '...' : '${_ratings.length} rated',
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                     ],
                   ),
@@ -141,10 +141,10 @@ class _RatingsGivenSheetState extends State<RatingsGivenSheet> {
                       Icon(Icons.star_border_rounded,
                           color: kSub.withValues(alpha: 0.35), size: 52),
                       const SizedBox(height: 12),
-                      const Text('No ratings given yet',
+                      Text('No ratings given yet',
                           style: TextStyle(color: kSub, fontSize: 14)),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Rate and review workers after completing\na gig to see them here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: kSub, fontSize: 12),
@@ -289,13 +289,13 @@ class _RatingCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: [
-                    const Icon(Icons.person_outline_rounded,
+                    Icon(Icons.person_outline_rounded,
                         size: 12, color: kSub),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         entry.workerName,
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -323,11 +323,11 @@ class _RatingCard extends StatelessWidget {
                     ),
                     if (entry.ratedAt != null) ...[
                       const SizedBox(width: 8),
-                      const Text('·', style: TextStyle(color: kSub)),
+                      Text('·', style: TextStyle(color: kSub)),
                       const SizedBox(width: 8),
                       Text(
                         _fmtDate(entry.ratedAt!),
-                        style: const TextStyle(color: kSub, fontSize: 11),
+                        style: TextStyle(color: kSub, fontSize: 11),
                       ),
                     ],
                   ],
@@ -347,8 +347,8 @@ class _RatingCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(tag,
-                              style: const TextStyle(
-                                  color: kAmber,
+                              style: TextStyle(
+                                  color: kAmberText,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600)),
                         ),

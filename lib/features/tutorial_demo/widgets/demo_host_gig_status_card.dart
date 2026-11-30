@@ -105,8 +105,8 @@ class DemoHostGigStatusCard extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 '\$${gig.payment}',
-                style: const TextStyle(
-                  color: kGold,
+                style: TextStyle(
+                  color: kGoldText,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),

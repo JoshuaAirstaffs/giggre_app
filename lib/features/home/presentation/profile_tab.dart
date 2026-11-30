@@ -627,11 +627,11 @@ class _ProfileTabState extends State<ProfileTab> {
                           style: TextStyle(color: onSurface, fontSize: 14),
                           decoration: InputDecoration(
                             labelText: 'Bio',
-                            labelStyle: const TextStyle(
+                            labelStyle: TextStyle(
                               color: kSub,
                               fontSize: 13,
                             ),
-                            prefixIcon: const Padding(
+                            prefixIcon: Padding(
                               padding: EdgeInsets.only(bottom: 40),
                               child: Icon(
                                 Icons.notes_rounded,
@@ -644,7 +644,7 @@ class _ProfileTabState extends State<ProfileTab> {
                               horizontal: 16,
                               vertical: 12,
                             ),
-                            counterStyle: const TextStyle(
+                            counterStyle: TextStyle(
                               color: kSub,
                               fontSize: 11,
                             ),
@@ -794,20 +794,20 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           ],
         ),
-        content: const Text(
+        content: Text(
           "You'll need to sign in again to access your account.",
           style: TextStyle(color: kSub, height: 1.5, fontSize: 14),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel', style: TextStyle(color: kSub)),
+            child: Text('Cancel', style: TextStyle(color: kSub)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
+            child: Text(
               'Log Out',
-              style: TextStyle(color: Colors.redAccent),
+              style: TextStyle(color: kErrorText),
             ),
           ),
         ],
@@ -2079,7 +2079,7 @@ class _EditField extends StatelessWidget {
         style: TextStyle(color: onSurface, fontSize: 14),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: kSub, fontSize: 13),
+          labelStyle: TextStyle(color: kSub, fontSize: 13),
           prefixIcon: Icon(icon, color: kSub, size: 20),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(

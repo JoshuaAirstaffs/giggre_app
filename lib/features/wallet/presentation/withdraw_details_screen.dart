@@ -9,6 +9,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../services/wallet_currency.dart';
 import '../services/wallet_requests_service.dart';
 import 'widgets/wallet_page_header.dart';
+import 'package:giggre_app/core/theme/app_colors.dart';
 
 /// Payout details + confirm for a withdrawal (step 3 of 3, like the Top Up
 /// payment screen). Submitting puts the amount on hold; a Giggre admin pays
@@ -273,7 +274,7 @@ class _WithdrawDetailsScreenState extends State<WithdrawDetailsScreen> {
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
-                      Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                      Text(_error!, style: TextStyle(color: kErrorText, fontSize: 13)),
                     ],
                   ],
                 ),

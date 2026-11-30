@@ -520,11 +520,11 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                         style: TextStyle(color: onSurface, fontSize: 14),
                         decoration: InputDecoration(
                           labelText: 'Bio',
-                          labelStyle: const TextStyle(
+                          labelStyle: TextStyle(
                             color: kSub,
                             fontSize: 13,
                           ),
-                          prefixIcon: const Padding(
+                          prefixIcon: Padding(
                             padding: EdgeInsets.only(bottom: 40),
                             child: Icon(
                               Icons.notes_rounded,
@@ -537,7 +537,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                             horizontal: 16,
                             vertical: 12,
                           ),
-                          counterStyle: const TextStyle(
+                          counterStyle: TextStyle(
                             color: kSub,
                             fontSize: 11,
                           ),
@@ -724,7 +724,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
         elevation: 0,
         titleSpacing: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: kSub,
             size: 20,
@@ -762,7 +762,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                     fontSize: 14,
                   ),
                 ),
-                const Text(
+                Text(
                   'Gig Host',
                   style: TextStyle(color: kSub, fontSize: 10),
                 ),
@@ -814,7 +814,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                                       color: kAmber.withValues(alpha: 0.3),
                                     ),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
@@ -826,7 +826,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                                       Text(
                                         'Edit',
                                         style: TextStyle(
-                                          color: kAmber,
+                                          color: kAmberText,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -876,7 +876,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                                       const SizedBox(height: 2),
                                       Text(
                                         _company,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: kSub,
                                           fontSize: 13,
                                         ),
@@ -918,7 +918,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           '($_ratingCount ${_ratingCount == 1 ? 'rating' : 'ratings'})',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: kSub,
                                             fontSize: 11,
                                           ),
@@ -988,7 +988,7 @@ class _GigHostProfileScreenState extends State<GigHostProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'About',
                                     style: TextStyle(
                                       color: kSub,
@@ -1513,7 +1513,7 @@ class _InfoRow extends StatelessWidget {
       children: [
         Icon(icon, color: kSub, size: 16),
         const SizedBox(width: 10),
-        Text('$label: ', style: const TextStyle(color: kSub, fontSize: 12)),
+        Text('$label: ', style: TextStyle(color: kSub, fontSize: 12)),
         Expanded(
           child: Text(
             value,
@@ -1582,7 +1582,7 @@ class _StatCard2 extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Text(label, style: const TextStyle(color: kSub, fontSize: 11)),
+              Text(label, style: TextStyle(color: kSub, fontSize: 11)),
             ],
           ),
         ],
@@ -1657,7 +1657,7 @@ class _MenuRow extends StatelessWidget {
             if (trailing != null)
               trailing!
             else
-              const Icon(Icons.chevron_right_rounded, color: kSub, size: 20),
+              Icon(Icons.chevron_right_rounded, color: kSub, size: 20),
           ],
         ),
       ),
@@ -1719,7 +1719,7 @@ class _ModalField extends StatelessWidget {
         style: TextStyle(color: onSurface, fontSize: 14),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: kSub, fontSize: 13),
+          labelStyle: TextStyle(color: kSub, fontSize: 13),
           prefixIcon: Icon(icon, color: kSub, size: 20),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
@@ -1845,7 +1845,7 @@ class _GigHistorySheetState extends State<_GigHistorySheet> {
                       ),
                       Text(
                         '${widget.gigs.length} completed',
-                        style: const TextStyle(color: kSub, fontSize: 12),
+                        style: TextStyle(color: kSub, fontSize: 12),
                       ),
                     ],
                   ),
@@ -1866,7 +1866,7 @@ class _GigHistorySheetState extends State<_GigHistorySheet> {
                         size: 52,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'No completed gigs yet',
                         style: TextStyle(color: kSub, fontSize: 14),
                       ),
@@ -2056,7 +2056,7 @@ class _GigHistoryCard extends StatelessWidget {
                   Row(
                     children: [
                       if (workerName.isNotEmpty) ...[
-                        const Icon(
+                        Icon(
                           Icons.person_outline_rounded,
                           size: 12,
                           color: kSub,
@@ -2065,7 +2065,7 @@ class _GigHistoryCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             workerName,
-                            style: const TextStyle(color: kSub, fontSize: 11),
+                            style: TextStyle(color: kSub, fontSize: 11),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2090,7 +2090,7 @@ class _GigHistoryCard extends StatelessWidget {
                         const SizedBox(width: 4),
                       ],
                       if (completedAt != null) ...[
-                        const Icon(
+                        Icon(
                           Icons.calendar_today_outlined,
                           size: 12,
                           color: kSub,
@@ -2098,7 +2098,7 @@ class _GigHistoryCard extends StatelessWidget {
                         const SizedBox(width: 3),
                         Text(
                           _fmtDate(completedAt),
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                         ),
                       ],
                     ],
@@ -2107,11 +2107,11 @@ class _GigHistoryCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        const Icon(Icons.timer_outlined, size: 12, color: kSub),
+                        Icon(Icons.timer_outlined, size: 12, color: kSub),
                         const SizedBox(width: 3),
                         Text(
                           _fmtDuration(durationSec),
-                          style: const TextStyle(color: kSub, fontSize: 11),
+                          style: TextStyle(color: kSub, fontSize: 11),
                         ),
                       ],
                     ),
@@ -2133,12 +2133,12 @@ class _GigHistoryCard extends StatelessWidget {
                   ),
                 ),
                 if (isMultiWorker)
-                  const Text(
+                  Text(
                     'per worker',
                     style: TextStyle(color: kSub, fontSize: 9.5),
                   ),
                 const SizedBox(height: 4),
-                const Icon(Icons.chevron_right_rounded, color: kSub, size: 18),
+                Icon(Icons.chevron_right_rounded, color: kSub, size: 18),
               ],
             ),
           ],
@@ -2587,7 +2587,7 @@ class _HistoryDetailRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: kSub,
                   fontSize: 11,
                   fontWeight: FontWeight.w500,

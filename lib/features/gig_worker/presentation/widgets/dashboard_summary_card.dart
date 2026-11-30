@@ -87,7 +87,7 @@ class AvailabilityCard extends StatelessWidget {
                                   : "You're hidden from hosts",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: kSub, fontSize: 12),
+                              style: TextStyle(color: kSub, fontSize: 12),
                             ),
                           ],
                         ),
@@ -140,7 +140,7 @@ class AvailabilityCard extends StatelessWidget {
             ),
           ),
           if (!isOnline)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -214,7 +214,7 @@ class _OptionTile extends StatelessWidget {
                   description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kSub, fontSize: 11),
+                  style: TextStyle(color: kSub, fontSize: 11),
                 ),
               ],
             ),

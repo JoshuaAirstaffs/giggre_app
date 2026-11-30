@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/entrance_animation.dart';
+import '../../../../core/widgets/list_pager.dart';
 import '../../../../core/theme/map_style.dart';
 import '../../../../core/services/gms_availability.dart';
 import '../../../../core/utils/country_check.dart';
@@ -41,7 +42,6 @@ import '../../../../core/widgets/skill_icon.dart';
 import '../../../../core/services/skill_icon_service.dart';
 import '../../../../core/services/viewed_gigs_store.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:visibility_detector/visibility_detector.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Data models
@@ -980,7 +980,7 @@ void showFullGigDetailSheet(
                     IconButton(
                       tooltip: 'Report gig',
                       style: _sheetActionStyle,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.flag_outlined,
                         color: kSub,
                         size: 20,
@@ -1006,7 +1006,7 @@ void showFullGigDetailSheet(
                   IconButton(
                     tooltip: 'Close',
                     style: _sheetActionStyle,
-                    icon: const Icon(Icons.close_rounded, color: kSub, size: 22),
+                    icon: Icon(Icons.close_rounded, color: kSub, size: 22),
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -1027,7 +1027,7 @@ void showFullGigDetailSheet(
                   gig.applicantCount > 0
                       ? 'Posted ${timeAgo(gig.createdAt!)} · ${gig.applicantCount} ${gig.applicantCount == 1 ? 'applicant' : 'applicants'} so far'
                       : 'Posted ${timeAgo(gig.createdAt!)}',
-                  style: const TextStyle(color: kSub, fontSize: 11),
+                  style: TextStyle(color: kSub, fontSize: 11),
                 ),
               const SizedBox(height: 16),
               // Pay / Work duration — boxed, since these are the two
@@ -1064,7 +1064,7 @@ void showFullGigDetailSheet(
                                 text: gig.payType == 'hourly'
                                     ? ' / hr'
                                     : ' / day',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: kSub,
                                   fontSize: 10,
                                 ),
@@ -1079,7 +1079,7 @@ void showFullGigDetailSheet(
                                       : gig.budget,
                                   gig.currencyCode,
                                 ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: kSub,
                                   fontSize: 11,
                                 ),
@@ -1242,7 +1242,7 @@ void showFullGigDetailSheet(
               ),
               if (gig.images.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'PHOTOS',
                   style: TextStyle(
                     color: kSub,
@@ -1256,7 +1256,7 @@ void showFullGigDetailSheet(
               ],
               if (gig.description.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'DESCRIPTION',
                   style: TextStyle(
                     color: kSub,
@@ -1273,7 +1273,7 @@ void showFullGigDetailSheet(
               ],
               if (gig.requiredSkills.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'SKILLS NEEDED',
                   style: TextStyle(
                     color: kSub,
@@ -1386,7 +1386,7 @@ void showFullGigDetailSheet(
                                   padding: const EdgeInsets.only(top: 2),
                                   child: RichText(
                                     text: TextSpan(
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: kSub,
                                         fontSize: 10.5,
                                       ),
@@ -1557,7 +1557,7 @@ void showFullGigDetailSheet(
                 ),
                 if (gig.gigType == 'open' && !isAppliedPending) ...[
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     "You can pass anytime before you're selected",
                     textAlign: TextAlign.center,
                     style: TextStyle(color: kSub, fontSize: 10.5),
@@ -1850,7 +1850,12 @@ class _GigMapSectionState extends State<GigMapSection> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   static const int _kListPageSize = 10;
-  int _visibleListCount = _kListPageSize;
+  // Gig list pagination (Option P): 10 per page with a numbered pager.
+  int _listPage = 0;
+  // Search + sort + filters the current page belongs to; when it changes
+  // the list starts again at page 1.
+  String? _listPageKey;
+  final _listTopKey = GlobalKey();
 
   // ── Saved filters ───────────────────────────────────────────────────────
   // The worker's filter choices (skills, distance, date, pay type, pin
@@ -2504,7 +2509,7 @@ class _GigMapSectionState extends State<GigMapSection> {
       'No gigs for your skills yet. Add more in your Toolchest.';
 
   Widget _buildNoSkillMatchesNote() {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.only(bottom: 10),
       child: Text(
         _noSkillMatchesText,
@@ -3523,7 +3528,7 @@ class _GigMapSectionState extends State<GigMapSection> {
   void _setSort(_GigSort sort) {
     setState(() {
       _sort = sort;
-      _visibleListCount = _kListPageSize;
+      _listPage = 0;
     });
     _saveFilters();
   }
@@ -3537,7 +3542,7 @@ class _GigMapSectionState extends State<GigMapSection> {
         Expanded(
           child: Text(
             count == 1 ? '1 gig' : '$count gigs',
-            style: const TextStyle(color: kSub, fontSize: 12),
+            style: TextStyle(color: kSub, fontSize: 12),
           ),
         ),
         PopupMenuButton<_GigSort>(
@@ -3581,7 +3586,7 @@ class _GigMapSectionState extends State<GigMapSection> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.swap_vert_rounded, size: 16, color: kSub),
+                Icon(Icons.swap_vert_rounded, size: 16, color: kSub),
                 const SizedBox(width: 4),
                 Text(
                   'Sort: ${_sort.label}',
@@ -3592,7 +3597,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                   ),
                 ),
                 const SizedBox(width: 2),
-                const Icon(Icons.expand_more_rounded, size: 16, color: kSub),
+                Icon(Icons.expand_more_rounded, size: 16, color: kSub),
               ],
             ),
           ),
@@ -4061,7 +4066,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const Text(
+                      Text(
                         'Tap a gig to see details',
                         style: TextStyle(color: kSub, fontSize: 11),
                       ),
@@ -4190,8 +4195,8 @@ class _GigMapSectionState extends State<GigMapSection> {
                             const SizedBox(width: 8),
                             Text(
                               _salaryLabel(g),
-                              style: const TextStyle(
-                                color: kAmber,
+                              style: TextStyle(
+                                color: kAmberText,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -4426,7 +4431,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                                         _hasActiveFilter
                                             ? '${matchCount == 1 ? '1 gig matches' : '$matchCount gigs match'} your filters'
                                             : 'Showing all gigs',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: kSub,
                                           fontSize: 12,
                                         ),
@@ -4541,7 +4546,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                             if (_skillFilter == _SkillFilter.specific) ...[
                               const SizedBox(height: 12),
                               if (skills.isEmpty)
-                                const Text(
+                                Text(
                                   'Loading skills…',
                                   style: TextStyle(color: kSub, fontSize: 12),
                                 )
@@ -4565,7 +4570,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                                           ? _specificSkill
                                           : skills.first,
                                       isExpanded: true,
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.keyboard_arrow_down_rounded,
                                         color: kSub,
                                       ),
@@ -4615,8 +4620,8 @@ class _GigMapSectionState extends State<GigMapSection> {
                                       r == null
                                           ? 'Any distance'
                                           : 'Within ${fmt(r)}',
-                                      style: const TextStyle(
-                                        color: kAmber,
+                                      style: TextStyle(
+                                        color: kAmberText,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -4675,12 +4680,12 @@ class _GigMapSectionState extends State<GigMapSection> {
                                         children: [
                                           Text(
                                             fmt(first),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: kSub,
                                               fontSize: 11,
                                             ),
                                           ),
-                                          const Text(
+                                          Text(
                                             'Any',
                                             style: TextStyle(
                                               color: kSub,
@@ -4696,14 +4701,14 @@ class _GigMapSectionState extends State<GigMapSection> {
                             ),
                             if (_radiusKm != null && _myLocation != null) ...[
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'If nothing is within this distance, the nearest gigs are shown instead.',
                                 style: TextStyle(color: kSub, fontSize: 11),
                               ),
                             ],
                             if (_radiusKm != null && _myLocation == null) ...[
                               const SizedBox(height: 10),
-                              const Text(
+                              Text(
                                 'Your location isn\'t available yet — distance filter will apply once located.',
                                 style: TextStyle(color: kSub, fontSize: 11),
                               ),
@@ -4897,8 +4902,8 @@ class _GigMapSectionState extends State<GigMapSection> {
                                   children: [
                                     Text(
                                       label,
-                                      style: const TextStyle(
-                                        color: kAmber,
+                                      style: TextStyle(
+                                        color: kAmberText,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -4960,14 +4965,14 @@ class _GigMapSectionState extends State<GigMapSection> {
                                         children: [
                                           Text(
                                             money(stops.first),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: kSub,
                                               fontSize: 11,
                                             ),
                                           ),
                                           Text(
                                             '${money(stops[last])}+',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: kSub,
                                               fontSize: 11,
                                             ),
@@ -4977,7 +4982,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                                     ),
                                     if (_hasPayRange) ...[
                                       const SizedBox(height: 6),
-                                      const Text(
+                                      Text(
                                         'Compares the hourly rate for hourly gigs and the day rate for day gigs.',
                                         style: TextStyle(
                                           color: kSub,
@@ -5088,7 +5093,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                               if (_pinDisplayMode == _PinDisplayMode.distance &&
                                   _myLocation == null) ...[
                                 const SizedBox(height: 10),
-                                const Text(
+                                Text(
                                   'Your location isn\'t available yet — pins will show the default style until located.',
                                   style: TextStyle(color: kSub, fontSize: 11),
                                 ),
@@ -5553,18 +5558,36 @@ class _GigMapSectionState extends State<GigMapSection> {
         : _sorted(
             _unfilteredGigs.where((g) => !shownIds.contains(g.id)).toList(),
           );
+    // Results first, then the other gigs, 10 to a page. The end-of-results
+    // marker sits before the first "other" gig on whichever page it falls.
+    final allGigs = <GigMarkerData>[...filtered, ...others];
+    final pageKey =
+        '${_searchQuery.trim()}|${_sort.name}|${jsonEncode(_filtersToJson())}';
+    if (_listPageKey != pageKey) {
+      _listPageKey = pageKey;
+      _listPage = 0;
+    }
+    final pageCount = ListPager.pageCount(allGigs.length, _kListPageSize);
+    // A live update can shrink the list: step back to the last page left.
+    if (_listPage > pageCount - 1) _listPage = pageCount - 1;
+    final pageStart = _listPage * _kListPageSize;
+    final pageEnd = pageStart + _kListPageSize < allGigs.length
+        ? pageStart + _kListPageSize
+        : allGigs.length;
     // Each entry is a gig, or null for the marker between the two parts.
     final items = <GigMarkerData?>[
-      ...filtered,
-      if (others.isNotEmpty) null,
-      ...others,
+      for (var i = pageStart; i < pageEnd; i++) ...[
+        if (others.isNotEmpty && i == filtered.length) null,
+        allGigs[i],
+      ],
     ];
-    final hasMore = _visibleListCount < items.length;
+    final hasMore = _listPage < pageCount - 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
+          key: _listTopKey,
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
@@ -5574,20 +5597,20 @@ class _GigMapSectionState extends State<GigMapSection> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.search_rounded, size: 18, color: kSub),
+              Icon(Icons.search_rounded, size: 18, color: kSub),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _searchController,
                   onChanged: (v) => setState(() {
                     _searchQuery = v;
-                    _visibleListCount = _kListPageSize;
+                    _listPage = 0;
                   }),
                   style: TextStyle(
                     fontSize: 12.5,
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     isCollapsed: true,
                     hintText: 'Search gigs, city, state or ZIP',
@@ -5600,7 +5623,7 @@ class _GigMapSectionState extends State<GigMapSection> {
         ),
         if (searchIgnoresRadius) ...[
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Search shows matches at any distance.',
             style: TextStyle(fontSize: 11.5, color: kSub),
           ),
@@ -5629,18 +5652,12 @@ class _GigMapSectionState extends State<GigMapSection> {
             _buildFallbackBanners(showButton: false),
           Column(
             children: [
-              for (final entry
-                  in items.take(_visibleListCount).toList().asMap().entries)
+              for (final entry in items.asMap().entries)
                 if (entry.value == null)
-                  _listItemWrapper(
-                    index: entry.key,
-                    hasMore: hasMore,
-                    child: _endOfResultsMarker(matchCount: filtered.length),
-                  )
+                  _endOfResultsMarker(matchCount: filtered.length)
                 else ...[
-                  _listItemWrapper(
-                    index: entry.key,
-                    hasMore: hasMore,
+                  KeyedSubtree(
+                    key: ValueKey('gig-list-${entry.value!.id}'),
                     child: _GigListCard(
                       gig: entry.value!,
                       isViewed: viewedIds.contains(entry.value!.id),
@@ -5672,6 +5689,12 @@ class _GigMapSectionState extends State<GigMapSection> {
                 ],
             ],
           ),
+          ListPager(
+            page: _listPage,
+            totalItems: allGigs.length,
+            pageSize: _kListPageSize,
+            onPageChanged: _goToListPage,
+          ),
           // Nothing outside the filters: just say it's the end.
           if (!hasMore && others.isEmpty && filtered.isNotEmpty)
             Padding(
@@ -5681,7 +5704,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                   searching
                       ? "That's every gig matching your search"
                       : "You've seen every gig",
-                  style: const TextStyle(color: kSub, fontSize: 12),
+                  style: TextStyle(color: kSub, fontSize: 12),
                 ),
               ),
             ),
@@ -5709,7 +5732,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                     ? 'No matches · showing other gigs'
                     : 'End of results · showing other gigs',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: kSub,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -5723,31 +5746,20 @@ class _GigMapSectionState extends State<GigMapSection> {
     );
   }
 
-  /// Infinite scroll for the gig list. All gigs are already in memory; the
-  /// list renders [_kListPageSize] at a time. When the 8th card of the latest
-  /// batch scrolls into view, the next batch is added, so it's laid out before
-  /// the user reaches the end. No entrance animation, so cards look like they
-  /// were always there.
-  static const int _kLoadAheadFromEnd = 3;
-
-  Widget _listItemWrapper({
-    required int index,
-    required bool hasMore,
-    required Widget child,
-  }) {
-    if (hasMore && index == _visibleListCount - _kLoadAheadFromEnd) {
-      final threshold = _visibleListCount;
-      return VisibilityDetector(
-        key: ValueKey('gig-list-load-more-$threshold'),
-        onVisibilityChanged: (info) {
-          if (!mounted || info.visibleFraction <= 0) return;
-          if (_visibleListCount != threshold) return;
-          setState(() => _visibleListCount += _kListPageSize);
-        },
-        child: child,
+  // Pager tap: show that page and bring the top of the list back into
+  // view (only scrolls up, never past the map).
+  void _goToListPage(int page) {
+    setState(() => _listPage = page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _listTopKey.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
-    }
-    return child;
+    });
   }
 
   String _fmtDistance(double meters) => DistanceUnits.format(meters);
@@ -5780,7 +5792,7 @@ class _GigMapSectionState extends State<GigMapSection> {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: kSub, fontSize: 12.5),
+        style: TextStyle(color: kSub, fontSize: 12.5),
       ),
     );
   }
@@ -5860,7 +5872,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                       BoxShadow(color: Colors.black26, blurRadius: 6),
                     ],
                   ),
-                  child: const Icon(Icons.close_rounded, size: 18, color: kSub),
+                  child: Icon(Icons.close_rounded, size: 18, color: kSub),
                 ),
               ),
               const SizedBox(width: 8),
@@ -6376,7 +6388,7 @@ class _GigListCard extends StatelessWidget {
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: kSub,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -6386,7 +6398,7 @@ class _GigListCard extends StatelessWidget {
                                 if (skill != null) const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.person_outline_rounded,
                                       size: 13,
                                       color: kSub,
@@ -6397,7 +6409,7 @@ class _GigListCard extends StatelessWidget {
                                         gig.hostName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: kSub,
                                           fontSize: 11,
                                         ),
@@ -6406,7 +6418,7 @@ class _GigListCard extends StatelessWidget {
                                   ],
                                 ),
                               ] else if (skill == null)
-                                const Text(
+                                Text(
                                   '—',
                                   style: TextStyle(color: kSub, fontSize: 11),
                                 ),
@@ -6433,7 +6445,7 @@ class _GigListCard extends StatelessWidget {
                               ),
                               TextSpan(
                                 text: gig.payType == 'hourly' ? '/hr' : '/day',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: kSub,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w500,
@@ -6456,7 +6468,7 @@ class _GigListCard extends StatelessWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
+                              Padding(
                                 // 10.5 px text ≈ 13 px line box; nudge the
                                 // 13 px icon onto the line's centre.
                                 padding: EdgeInsets.only(top: 0.5),
@@ -6472,7 +6484,7 @@ class _GigListCard extends StatelessWidget {
                                   metaParts.isNotEmpty
                                       ? metaParts.join(' · ')
                                       : '—',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: kSub,
                                     fontSize: 10.5,
                                   ),
@@ -6482,7 +6494,7 @@ class _GigListCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
                           size: 18,
                           color: kSub,
@@ -6518,7 +6530,7 @@ class _LegendDot extends StatelessWidget {
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
       const SizedBox(width: 5),
-      Text(label, style: const TextStyle(color: kSub, fontSize: 11)),
+      Text(label, style: TextStyle(color: kSub, fontSize: 11)),
     ],
   );
 }
@@ -6552,7 +6564,7 @@ class _BoxedInfoCell extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: kSub,
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -6601,7 +6613,7 @@ class _InfoGridCell extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: kSub,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
