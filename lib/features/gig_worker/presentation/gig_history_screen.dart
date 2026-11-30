@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/models/submitted_rating.dart';
 import '../../../core/services/rating_service.dart';
+import '../../../core/utils/gig_area.dart';
 import '../../gig_shared/post_gig_actions.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,7 +120,7 @@ class _GigHistoryScreenState extends State<GigHistoryScreen> {
         id: doc.id,
         type: type,
         title: d['title'] as String? ?? type,
-        address: d['address'] as String? ?? '',
+        area: _areaOf(d),
         budget: finalAmount ?? (d['budget'] as num?)?.toDouble() ?? 0,
         currencyCode: (d['currencyCode'] as String?) ?? 'USD',
         completedAt: completedAt,
@@ -130,6 +131,18 @@ class _GigHistoryScreenState extends State<GigHistoryScreen> {
         workerSlots: (d['workerSlots'] as num?)?.toInt() ?? 1,
       );
     }).toList();
+  }
+
+  /// "City, Province" for a gig doc: no street, since a finished gig's
+  /// location is often someone's home or workplace.
+  static String _areaOf(Map<String, dynamic>? d) {
+    if (d == null) return '';
+    final place = <String, String>{
+      for (final MapEntry(:key, :value)
+          in ((d['place'] as Map?) ?? const {}).entries)
+        if (key is String && value is String) key: value,
+    };
+    return gigAreaLabel(d['address'] as String? ?? '', place);
   }
 
   // Multi-worker gigs: this worker's own completion lives on their
@@ -173,7 +186,7 @@ class _GigHistoryScreenState extends State<GigHistoryScreen> {
         id: '${gigId}_${doc.id}',
         type: typeLabel,
         title: gigData?['title'] as String? ?? typeLabel,
-        address: gigData?['address'] as String? ?? '',
+        area: _areaOf(gigData),
         budget: finalAmount ?? (d['rate'] as num?)?.toDouble() ?? 0,
         currencyCode: (d['currencyCode'] as String?) ?? 'USD',
         completedAt: completedAt,
@@ -263,7 +276,9 @@ class _HistoryItem {
   final String id;
   final String type;
   final String title;
-  final String address;
+
+  /// City and province only ("Cordon, Isabela"), never the street.
+  final String area;
   final double budget;
   final String currencyCode;
   final DateTime completedAt;
@@ -285,7 +300,7 @@ class _HistoryItem {
     required this.id,
     required this.type,
     required this.title,
-    required this.address,
+    required this.area,
     required this.budget,
     required this.currencyCode,
     required this.completedAt,
@@ -663,7 +678,9 @@ class _GigHistoryCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (item.address.isNotEmpty) ...[
+                // City and province only, never the street: a finished
+                // gig's location is often someone's home or workplace.
+                if (item.area.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Row(
                     children: [
@@ -675,7 +692,7 @@ class _GigHistoryCard extends StatelessWidget {
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
-                          item.address,
+                          item.area,
                           style: TextStyle(color: kSub, fontSize: 11),
                           overflow: TextOverflow.ellipsis,
                         ),
