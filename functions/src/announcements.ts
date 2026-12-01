@@ -71,22 +71,45 @@ function nextSendAt(from: Date, repeat: Repeat, now: number, tz: string): Date |
   return null;
 }
 
+/** "Specific area" audience: users whose saved location is within radiusKm. */
+interface Area { lat: number; lng: number; radiusKm: number }
+
+function readArea(v: unknown): Area | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as Record<string, unknown>;
+  const lat = Number(a.lat), lng = Number(a.lng), radiusKm = Number(a.radiusKm);
+  if (![lat, lng, radiusKm].every(Number.isFinite) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || radiusKm <= 0) return null;
+  return { lat, lng, radiusKm };
+}
+
+function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const rad = Math.PI / 180;
+  const dLat = (bLat - aLat) * rad, dLng = (bLng - aLng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 async function deliver(
   country: string,
   title: string,
   body: string,
-  id: string
+  id: string,
+  area: Area | null = null
 ) {
   const snap = await db()
     .collection("users")
-    .select("fcmTokens", "countryCode", "isBanned", "pendingDeletion")
+    .select("fcmTokens", "countryCode", "isBanned", "pendingDeletion", "location")
     .get();
   const byToken = new Map<string, string>();
   let users = 0;
   for (const d of snap.docs) {
     const u = d.data();
     if (u.isBanned === true || u.pendingDeletion === true) continue;
-    if (country !== "ALL" && String(u.countryCode ?? "").toUpperCase() !== country) continue;
+    if (area) {
+      // Users with no saved location can't be placed, so they're left out.
+      const loc = u.location as admin.firestore.GeoPoint | undefined;
+      if (!loc || distanceKm(area.lat, area.lng, loc.latitude, loc.longitude) > area.radiusKm) continue;
+    } else if (country !== "ALL" && String(u.countryCode ?? "").toUpperCase() !== country) continue;
     const tokens = Array.isArray(u.fcmTokens)
       ? u.fcmTokens.filter((t: unknown): t is string => typeof t === "string" && !!t)
       : [];
@@ -178,7 +201,8 @@ export const sendScheduledAnnouncements = onSchedule(
           String(claimed.country ?? "ALL"),
           String(claimed.title ?? ""),
           String(claimed.body ?? ""),
-          doc.id
+          doc.id,
+          claimed.country === "AREA" ? readArea(claimed.area) : null
         );
         await doc.ref.update({
           ...r,
