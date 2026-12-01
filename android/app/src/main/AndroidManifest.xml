@@ -81,6 +81,16 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="gig_chat_v2" />
 
+        <!-- Small icon for pushes Android shows itself (app in background or
+             closed). Must be a white shape on transparent; the full-colour
+             launcher icon shows up as a blank square. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_giggre" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyBS6dc6ntXcW8O8ZAdCMcvMigxttlEEHZ8" />
