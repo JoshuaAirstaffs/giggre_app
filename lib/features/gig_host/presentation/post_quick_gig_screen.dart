@@ -39,6 +39,7 @@ import '../services/quick_gig_matching_service.dart';
 import 'widgets/template_name_dialog.dart';
 import 'widgets/task_type_picker.dart';
 import 'widgets/gig_images_picker.dart';
+import '../../../core/services/gig_location_privacy.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Post Quick Gig Screen
@@ -609,9 +610,9 @@ class _PostQuickGigScreenState extends State<PostQuickGigScreen> {
         return;
       }
 
-      final docRef = await FirebaseFirestore.instance
-          .collection('quick_gigs')
-          .add({
+      // Public doc gets a ~1 km location; the exact one goes to its
+      // private record (core/services/gig_location_privacy.dart).
+      final docRef = await GigLocationPrivacy.createGig('quick_gigs', {
             ...gig.toMap(),
             ...routeFields(
               pickup: geoPoint,

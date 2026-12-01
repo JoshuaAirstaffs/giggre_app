@@ -41,6 +41,7 @@ import 'widgets/template_name_dialog.dart';
 import 'widgets/task_type_picker.dart';
 import 'widgets/gig_images_picker.dart';
 import 'widgets/skill_picker_sheet.dart';
+import '../../../core/services/gig_location_privacy.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Experience level options
@@ -759,7 +760,9 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
         return;
       }
 
-      await FirebaseFirestore.instance.collection('open_gigs').add({
+      // Public doc gets a ~1 km location; the exact one goes to its
+      // private record (core/services/gig_location_privacy.dart).
+      await GigLocationPrivacy.createGig('open_gigs', {
         ...gig.toMap(),
         ...routeFields(
           pickup: geoPoint,

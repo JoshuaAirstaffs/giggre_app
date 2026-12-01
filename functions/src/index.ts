@@ -1610,6 +1610,16 @@ export {
 export { grantDefaultSkillsOnSignup } from "./defaultSkills";
 export { cleanupDeliveryPhotos } from "./deliveryPhotos";
 
+// Exact-location requests (approx gig locations). See functions/src/locationRequests.ts.
+export {
+  onQuickGigLocationRequested,
+  onOpenGigLocationRequested,
+  onOfferedGigLocationRequested,
+  onQuickGigLocationAnswered,
+  onOpenGigLocationAnswered,
+  onOfferedGigLocationAnswered,
+} from "./locationRequests";
+
 // Group chats. See functions/src/groupChats.ts.
 export {
   createGroup,

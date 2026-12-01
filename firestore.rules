@@ -781,6 +781,32 @@ service cloud.firestore {
     }
 
     // ─── Quick Gigs ────────────────────────────────────────────
+    // ─── Gig location privacy ────────────────────────────────────
+    // Public gig docs hold a ~1 km location and the area name only. The
+    // exact pin, full address and drop-off live in
+    // {gigs}/{gigId}/private/location: readable by the host, admins, and a
+    // worker whose location request the host approved. Workers on the gig
+    // ask through {gigs}/{gigId}/location_requests/{workerId}; only the host
+    // can approve or deny. (lib/core/services/gig_location_privacy.dart)
+    function gigDoc(col, gigId) {
+      return /databases/$(database)/documents/$(col)/$(gigId);
+    }
+    function isGigHost(col, gigId) {
+      return get(gigDoc(col, gigId)).data.hostId == request.auth.uid;
+    }
+    function locationApproved(col, gigId) {
+      let r = /databases/$(database)/documents/$(col)/$(gigId)/location_requests/$(request.auth.uid);
+      return exists(r) && get(r).data.status == 'approved';
+    }
+    // On the gig: the single assigned worker, or a multi-worker slot past
+    // the offer stage.
+    function isOnGig(col, gigId, uid) {
+      let g = get(gigDoc(col, gigId)).data;
+      let slot = /databases/$(database)/documents/$(col)/$(gigId)/workers/$(uid);
+      return g.get('assignedWorkerId', '') == uid || g.get('workerId', '') == uid ||
+        (exists(slot) && !(get(slot).data.get('status', '') in ['offered', 'declined', 'cancelled']));
+    }
+
     match /quick_gigs/{gigId} {
       allow read: if isAuth();
       allow create: if isAuth() && request.resource.data.hostId == request.auth.uid &&
@@ -818,6 +844,32 @@ service cloud.firestore {
         );
         allow delete: if isAdmin();
       }
+      // Exact location (see "Gig location privacy" above).
+      match /private/{docId} {
+        allow read: if isAuth() && (isAdmin() || isGigHost('quick_gigs', gigId) ||
+          (docId == 'location' && locationApproved('quick_gigs', gigId)));
+        allow create, update: if isAuth() && (isAdmin() || (
+          request.resource.data.hostId == request.auth.uid &&
+          getAfter(gigDoc('quick_gigs', gigId)).data.hostId == request.auth.uid));
+        allow delete: if isAuth() && (isAdmin() || isGigHost('quick_gigs', gigId));
+      }
+      match /location_requests/{workerId} {
+        allow read: if isAuth() && (request.auth.uid == workerId || isAdmin() ||
+          isGigHost('quick_gigs', gigId));
+        allow create: if isAuth() && request.auth.uid == workerId &&
+          request.resource.data.workerId == workerId &&
+          request.resource.data.status == 'pending' &&
+          isOnGig('quick_gigs', gigId, workerId);
+        allow update: if isAuth() && (
+          (isGigHost('quick_gigs', gigId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt']) &&
+            request.resource.data.status in ['approved', 'denied']) ||
+          (request.auth.uid == workerId && resource.data.status == 'denied' &&
+            request.resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestedAt'])));
+        allow delete: if isAdmin();
+      }
+
     }
 
     // ─── Open Gigs ─────────────────────────────────────────────
@@ -900,6 +952,32 @@ service cloud.firestore {
       );
       allow delete: if isAdmin();
     }
+      // Exact location (see "Gig location privacy" above).
+      match /private/{docId} {
+        allow read: if isAuth() && (isAdmin() || isGigHost('open_gigs', gigId) ||
+          (docId == 'location' && locationApproved('open_gigs', gigId)));
+        allow create, update: if isAuth() && (isAdmin() || (
+          request.resource.data.hostId == request.auth.uid &&
+          getAfter(gigDoc('open_gigs', gigId)).data.hostId == request.auth.uid));
+        allow delete: if isAuth() && (isAdmin() || isGigHost('open_gigs', gigId));
+      }
+      match /location_requests/{workerId} {
+        allow read: if isAuth() && (request.auth.uid == workerId || isAdmin() ||
+          isGigHost('open_gigs', gigId));
+        allow create: if isAuth() && request.auth.uid == workerId &&
+          request.resource.data.workerId == workerId &&
+          request.resource.data.status == 'pending' &&
+          isOnGig('open_gigs', gigId, workerId);
+        allow update: if isAuth() && (
+          (isGigHost('open_gigs', gigId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt']) &&
+            request.resource.data.status in ['approved', 'denied']) ||
+          (request.auth.uid == workerId && resource.data.status == 'denied' &&
+            request.resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestedAt'])));
+        allow delete: if isAdmin();
+      }
+
   }
 
     // ─── Offered Gigs ──────────────────────────────────────────
@@ -939,6 +1017,32 @@ service cloud.firestore {
         );
         allow delete: if isAdmin();
       }
+      // Exact location (see "Gig location privacy" above).
+      match /private/{docId} {
+        allow read: if isAuth() && (isAdmin() || isGigHost('offered_gigs', gigId) ||
+          (docId == 'location' && locationApproved('offered_gigs', gigId)));
+        allow create, update: if isAuth() && (isAdmin() || (
+          request.resource.data.hostId == request.auth.uid &&
+          getAfter(gigDoc('offered_gigs', gigId)).data.hostId == request.auth.uid));
+        allow delete: if isAuth() && (isAdmin() || isGigHost('offered_gigs', gigId));
+      }
+      match /location_requests/{workerId} {
+        allow read: if isAuth() && (request.auth.uid == workerId || isAdmin() ||
+          isGigHost('offered_gigs', gigId));
+        allow create: if isAuth() && request.auth.uid == workerId &&
+          request.resource.data.workerId == workerId &&
+          request.resource.data.status == 'pending' &&
+          isOnGig('offered_gigs', gigId, workerId);
+        allow update: if isAuth() && (
+          (isGigHost('offered_gigs', gigId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt']) &&
+            request.resource.data.status in ['approved', 'denied']) ||
+          (request.auth.uid == workerId && resource.data.status == 'denied' &&
+            request.resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'requestedAt'])));
+        allow delete: if isAdmin();
+      }
+
     }
 
     // ─── Quick Gig Config ──────────────────────────────────────

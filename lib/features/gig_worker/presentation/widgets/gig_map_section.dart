@@ -44,6 +44,8 @@ import '../../../../core/widgets/skill_icon.dart';
 import '../../../../core/services/skill_icon_service.dart';
 import '../../../../core/services/viewed_gigs_store.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../core/services/gig_location_privacy.dart';
+import '../../../gig_shared/location_request_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Data models
@@ -161,6 +163,57 @@ class GigMarkerData {
         routeDistanceKm: routeDistanceKm,
         dropoffPlace: dropoffPlace,
       );
+
+  /// This gig with the exact pick-up / drop-off from its private location
+  /// record (core/services/gig_location_privacy.dart) in place of the
+  /// public ~1 km ones.
+  GigMarkerData withExact(Map<String, dynamic> exact) {
+    Map<String, String> strMap(Object? v) => v is Map
+        ? {
+            for (final e in v.entries)
+              if (e.key is String && e.value is String)
+                e.key as String: e.value as String,
+          }
+        : const {};
+    final geo = exact['location'];
+    final drop = exact[kDropoffLocationField];
+    return GigMarkerData(
+      id: id,
+      title: title,
+      description: description,
+      gigType: gigType,
+      budget: budget,
+      currencyCode: currencyCode,
+      payType: payType,
+      hourlyRate: hourlyRate,
+      workDurationHours: workDurationHours,
+      status: status,
+      hostName: hostName,
+      address: exact['address'] as String? ?? address,
+      position: geo is GeoPoint ? LatLng(geo.latitude, geo.longitude) : position,
+      assignedWorkerId: assignedWorkerId,
+      experienceLevel: experienceLevel,
+      requiredSkills: requiredSkills,
+      customSkill: customSkill,
+      images: images,
+      hostId: hostId,
+      hasApplied: hasApplied,
+      scheduledDate: scheduledDate,
+      createdAt: createdAt,
+      applicantCount: applicantCount,
+      workerSlots: workerSlots,
+      filledSlotCount: filledSlotCount,
+      place: exact.containsKey('place') ? strMap(exact['place']) : place,
+      dropoffPosition: drop is GeoPoint
+          ? LatLng(drop.latitude, drop.longitude)
+          : dropoffPosition,
+      dropoffAddress: exact[kDropoffAddressField] as String? ?? dropoffAddress,
+      routeDistanceKm: routeDistanceKm,
+      dropoffPlace: exact.containsKey(kDropoffPlaceField)
+          ? strMap(exact[kDropoffPlaceField])
+          : dropoffPlace,
+    );
+  }
 
   // Country, region, state/province, city, ZIP saved when the gig was
   // posted (empty on older gigs). Used by the list search.
@@ -940,8 +993,8 @@ void showFullGigDetailSheet(
   final locationLabel = distanceM != null
       ? '$pointWord · ${formatGigDistance(distanceM).toUpperCase()}'
       : pointWord;
-  // Full street address only for the worker already on this gig.
-  final fullAddress = uid.isNotEmpty && gig.assignedWorkerId == uid;
+  // On this gig: may ask the host for the exact location.
+  final onGig = uid.isNotEmpty && gig.assignedWorkerId == uid;
 
   openMarkerSheet(context, (ctx) {
     final isDark = Theme.of(ctx).brightness == Brightness.dark;
@@ -1236,80 +1289,16 @@ void showFullGigDetailSheet(
                 ),
               ],
               const SizedBox(height: 12),
-              // Before the worker is accepted: only the general area (city,
-              // province) and an approximate map — never the street address.
-              _InfoGridCell(
-                icon: Icons.location_on_outlined,
-                label: locationLabel,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fullAddress
-                          ? (addressOrPlace(gig.address, gig.place).isNotEmpty
-                                ? dedupAddress(addressOrPlace(gig.address, gig.place))
-                                : '—')
-                          : gigAreaOrHidden(gig.address, gig.place),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (!fullAddress) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Exact address shown once you\'re accepted',
-                        style: TextStyle(color: kSub.withValues(alpha: 0.9), fontSize: 11),
-                      ),
-                    ],
-                  ],
-                ),
+              // Area only (city, province) and a ~1 km map, unless this
+              // worker is on the gig AND the host approved their request
+              // for the exact location (core/services/gig_location_privacy).
+              _GigLocationSection(
+                gig: gig,
+                onGig: onGig,
+                locationLabel: locationLabel,
+                workerId: uid,
+                dedupAddress: dedupAddress,
               ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.only(left: 38),
-                child: GestureDetector(
-                  onTap: () {
-                    if (fullAddress) {
-                      _openGigLocationInMaps(gig.position);
-                    } else {
-                      final (lat, lng) = approximateCoords(
-                        gig.position.latitude,
-                        gig.position.longitude,
-                      );
-                      _openGigLocationInMaps(LatLng(lat, lng));
-                    }
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.map_rounded, color: kBlue, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        fullAddress ? 'View map' : 'View area',
-                        style: TextStyle(
-                          color: kBlue,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (gig.hasDropoff) ...[
-                const SizedBox(height: 12),
-                _DropoffInfo(
-                  gig: gig,
-                  fullAddress: fullAddress,
-                  addressText: fullAddress
-                      ? (addressOrPlace(gig.dropoffAddress, gig.dropoffPlace).isNotEmpty
-                            ? dedupAddress(addressOrPlace(gig.dropoffAddress, gig.dropoffPlace))
-                            : '—')
-                      : gigAreaOrHidden(gig.dropoffAddress, gig.dropoffPlace),
-                ),
-              ],
               const SizedBox(height: 12),
               _InfoGridCell(
                 icon: Icons.bar_chart_rounded,
@@ -6837,6 +6826,151 @@ class _DropoffInfo extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Location rows of the gig sheet. A worker on the gig gets the exact pin
+/// and full address once the host approved their request; until then (and
+/// for everyone else) the area name and a ~1 km map, plus a request card.
+class _GigLocationSection extends StatefulWidget {
+  final GigMarkerData gig;
+  final bool onGig;
+  final String locationLabel;
+  final String workerId;
+  final String Function(String) dedupAddress;
+
+  const _GigLocationSection({
+    required this.gig,
+    required this.onGig,
+    required this.locationLabel,
+    required this.workerId,
+    required this.dedupAddress,
+  });
+
+  @override
+  State<_GigLocationSection> createState() => _GigLocationSectionState();
+}
+
+class _GigLocationSectionState extends State<_GigLocationSection> {
+  Stream<Map<String, dynamic>?>? _exact;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onGig) {
+      _exact = GigLocationPrivacy.exactStream(
+        GigLocationPrivacy.collectionFor(widget.gig.gigType),
+        widget.gig.id,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Map<String, dynamic>?>(
+      stream: _exact,
+      builder: (context, snap) {
+        final exact = snap.data;
+        final fullAddress = widget.onGig && exact != null;
+        final gig = exact != null ? widget.gig.withExact(exact) : widget.gig;
+        final onGig = widget.onGig;
+        final locationLabel = widget.locationLabel;
+        final dedupAddress = widget.dedupAddress;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+          _InfoGridCell(
+            icon: Icons.location_on_outlined,
+            label: locationLabel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fullAddress
+                      ? (addressOrPlace(gig.address, gig.place).isNotEmpty
+                            ? dedupAddress(addressOrPlace(gig.address, gig.place))
+                            : '—')
+                      : gigAreaOrHidden(gig.address, gig.place),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (!fullAddress) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    onGig
+                        ? 'Exact address shown once the host shares it'
+                        : 'Exact address shown once you\'re accepted',
+                    style: TextStyle(color: kSub.withValues(alpha: 0.9), fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 38),
+            child: GestureDetector(
+              onTap: () {
+                if (fullAddress) {
+                  _openGigLocationInMaps(gig.position);
+                } else {
+                  final (lat, lng) = approximateCoords(
+                    gig.position.latitude,
+                    gig.position.longitude,
+                  );
+                  _openGigLocationInMaps(LatLng(lat, lng));
+                }
+              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.map_rounded, color: kBlue, size: 14),
+                  const SizedBox(width: 4),
+                  Text(
+                    fullAddress ? 'View map' : 'View area',
+                    style: TextStyle(
+                      color: kBlue,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (gig.hasDropoff) ...[
+            const SizedBox(height: 12),
+            _DropoffInfo(
+              gig: gig,
+              fullAddress: fullAddress,
+              addressText: fullAddress
+                  ? (addressOrPlace(gig.dropoffAddress, gig.dropoffPlace).isNotEmpty
+                        ? dedupAddress(addressOrPlace(gig.dropoffAddress, gig.dropoffPlace))
+                        : '—')
+                  : gigAreaOrHidden(gig.dropoffAddress, gig.dropoffPlace),
+            ),
+          ],
+            if (onGig && !fullAddress) ...[
+              const SizedBox(height: 12),
+              WorkerExactLocationCard(
+                collection: GigLocationPrivacy.collectionFor(widget.gig.gigType),
+                gigId: widget.gig.id,
+                hostId: widget.gig.hostId,
+                gigTitle: widget.gig.title,
+                workerName:
+                    context.read<CurrentUserProvider>().currentName ?? '',
+                workerId: widget.workerId,
+                isDark: isDark,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

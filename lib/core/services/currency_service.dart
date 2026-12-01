@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import '../utils/country_check.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/location_fallback.dart';
 
 class CurrencyService {
   // Detect the device's current currency code via GPS → reverse-geocode.
@@ -31,21 +32,39 @@ class CurrencyService {
           permission == LocationPermission.deniedForever) {
         return null;
       }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low,
-          timeLimit: Duration(seconds: 10),
-        ),
+      // Only the country matters here, so a last-known fix from today is
+      // fine when a fresh one doesn't come within 10 s (indoors, emulators,
+      // GPS just switched on).
+      final pos = await currentPositionOrLastKnown(
+        accuracy: LocationAccuracy.low,
+        timeLimit: const Duration(seconds: 10),
+        maxAge: const Duration(days: 1),
       );
       onPosition?.call(pos.latitude, pos.longitude);
+      // Reverse geocoding can fail offline or when the lookup services are
+      // down; the two markets are easy to tell apart by coordinates.
       final countryCode =
-          await countryCodeFromCoordinates(pos.latitude, pos.longitude);
+          await countryCodeFromCoordinates(pos.latitude, pos.longitude) ??
+          _countryByCoords(pos.latitude, pos.longitude);
       if (countryCode == null) return null;
       onCountry?.call(countryCode);
       return CurrencyFormatter.countryToCurrency(countryCode);
     } catch (_) {
       return null;
     }
+  }
+
+  // Philippines (Sabah carved out) or the United States (lower 48, Alaska,
+  // Hawaii) by rough bounding boxes; null elsewhere.
+  static String? _countryByCoords(double lat, double lng) {
+    if (lat == 0 && lng == 0) return null;
+    final ph = lat >= 4.2 && lat <= 21.5 && lng >= 116.0 && lng <= 127.0 &&
+        !(lat < 7.4 && lng < 119.3);
+    if (ph) return 'PH';
+    final lower48 = lat >= 24.4 && lat <= 49.4 && lng >= -125.0 && lng <= -66.9;
+    final alaska = lat >= 51.0 && lat <= 71.5 && lng >= -170.0 && lng <= -129.9;
+    final hawaii = lat >= 18.8 && lat <= 22.3 && lng >= -160.3 && lng <= -154.7;
+    return lower48 || alaska || hawaii ? 'US' : null;
   }
 
   // Called once per session on login. Detects the device's current country and

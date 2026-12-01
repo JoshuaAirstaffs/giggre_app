@@ -239,6 +239,9 @@ class ActiveGigProgressCard extends StatelessWidget {
   final String? elapsed;
   final bool arrivedPromptVisible;
   final VoidCallback onConfirmArrival;
+  // Line above Confirm Arrival; the default is for an automatic
+  // (geofence) arrival.
+  final String arrivedPromptText;
   final bool isCancelPending;
   // Which side asked for the pending cancellation — the notice below says
   // "your request" only when it really was this user's (see
@@ -259,6 +262,7 @@ class ActiveGigProgressCard extends StatelessWidget {
     this.elapsed,
     required this.arrivedPromptVisible,
     required this.onConfirmArrival,
+    this.arrivedPromptText = "You're at the location — confirm your arrival.",
     required this.isCancelPending,
     this.cancelRequestedByHost = false,
     required this.showStartGig,
@@ -363,10 +367,10 @@ class ActiveGigProgressCard extends StatelessWidget {
                           size: 18,
                         ),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            "You're at the location — confirm your arrival.",
-                            style: TextStyle(
+                            arrivedPromptText,
+                            style: const TextStyle(
                               color: kActiveGigSuccessGreen,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,

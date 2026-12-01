@@ -35,6 +35,10 @@ import '../../../gig_shared/active_gig_widgets.dart';
 import '../../../gig_shared/route_pins.dart';
 import '../../../gig_shared/gig_description_block.dart';
 import '../../../gig_shared/delivery_payment.dart';
+import 'package:provider/provider.dart';
+import '../../../../core/providers/current_user_provider.dart';
+import '../../../../core/services/gig_location_privacy.dart';
+import '../../../gig_shared/location_request_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Route step model + helpers (used by _fetchRoute)
@@ -166,6 +170,17 @@ class WorkingUI extends StatefulWidget {
 class _WorkingUIState extends State<WorkingUI> {
   GigStep _step = GigStep.navigating;
 
+  // The gig as the worker may see it: the public ~1 km location until the
+  // host approves their request, then the exact one from the private
+  // record (core/services/gig_location_privacy.dart).
+  Map<String, dynamic>? _exactData;
+  StreamSubscription? _exactSub;
+  GigMarkerData get _gig =>
+      _exactData == null ? widget.gig : widget.gig.withExact(_exactData!);
+  // Only the ~1 km point is known: no route, no automatic arrival, and the
+  // map shows an area circle instead of a pin.
+  bool get _approxOnly => _exactData == null;
+
   GigStep _lastActiveStep = GigStep.navigating;
   String _lastStatusString = 'navigating';
   bool _cancelPending = false;
@@ -192,7 +207,7 @@ class _WorkingUIState extends State<WorkingUI> {
   DeliveryPayment? _payment;
   bool _confirmingCash = false;
   bool get _receiverPays =>
-      widget.gig.hasDropoff && (_payment?.receiverPays ?? false);
+      _gig.hasDropoff && (_payment?.receiverPays ?? false);
 
   // Stopwatch (working step)
   late final Stopwatch _stopwatch;
@@ -212,14 +227,14 @@ class _WorkingUIState extends State<WorkingUI> {
   // point (the gig's location), then once the job starts ('working') the
   // map, route, distance and directions switch to the drop-off point.
   bool get _onDeliveryLeg =>
-      widget.gig.hasDropoff && _step == GigStep.working;
+      _gig.hasDropoff && _step == GigStep.working;
   bool get _isTravelling => _step == GigStep.navigating || _onDeliveryLeg;
   GigMarkerData get _mapGig => _onDeliveryLeg
-      ? widget.gig.withPosition(
-          widget.gig.dropoffPosition!,
-          newAddress: widget.gig.dropoffAddress,
+      ? _gig.withPosition(
+          _gig.dropoffPosition!,
+          newAddress: _gig.dropoffAddress,
         )
-      : widget.gig;
+      : _gig;
   LatLng? _lastRouteFetch;
   int? _routeEtaSeconds;
   List<_RouteStep> _routeSteps = [];
@@ -250,7 +265,7 @@ class _WorkingUIState extends State<WorkingUI> {
   DocumentReference<Map<String, dynamic>> get _targetRef {
     final gigRef = FirebaseFirestore.instance
         .collection(widget.gigCollection)
-        .doc(widget.gig.id);
+        .doc(_gig.id);
     final slotId = _slotWorkerId;
     return slotId == null ? gigRef : gigRef.collection('workers').doc(slotId);
   }
@@ -265,6 +280,26 @@ class _WorkingUIState extends State<WorkingUI> {
       }
     });
     _sheetController.addListener(_onSheetSizeChanged);
+    _exactSub = GigLocationPrivacy.exactStream(
+      widget.gigCollection,
+      widget.gig.id,
+    ).listen((exact) {
+      if (!mounted || (exact == null && _exactData == null)) return;
+      setState(() {
+        _exactData = exact;
+        // New destination: drop the old route and fetch it again.
+        _routePoints = [];
+        _lastRouteFetch = null;
+      });
+      final here = _workerLocation;
+      if (_isTravelling && here != null) {
+        _lastRouteFetch = here;
+        _fetchRoute(
+          here,
+          LatLng(_mapGig.position.latitude, _mapGig.position.longitude),
+        );
+      }
+    });
     _init();
   }
 
@@ -287,11 +322,11 @@ class _WorkingUIState extends State<WorkingUI> {
   Future<void> _init() async {
     await _resolveSlotRef();
     if (!mounted) return;
-    if (widget.gig.hasDropoff) {
+    if (_gig.hasDropoff) {
       try {
         final g = await FirebaseFirestore.instance
             .collection(widget.gigCollection)
-            .doc(widget.gig.id)
+            .doc(_gig.id)
             .get();
         if (mounted) setState(() => _payment = DeliveryPayment.fromData(g.data()));
       } catch (_) {}
@@ -310,7 +345,7 @@ class _WorkingUIState extends State<WorkingUI> {
     try {
       final snap = await FirebaseFirestore.instance
           .collection(widget.gigCollection)
-          .doc(widget.gig.id)
+          .doc(_gig.id)
           .collection('workers')
           .doc(uid)
           .get();
@@ -327,7 +362,7 @@ class _WorkingUIState extends State<WorkingUI> {
 
       // Single-worker gigs: who pays lives on this same doc — keep it live
       // (multi-worker slot docs don't carry it; _init reads the gig doc).
-      if (widget.gig.hasDropoff &&
+      if (_gig.hasDropoff &&
           snap.data()?.containsKey(kDeliveryPayerField) == true) {
         final pay = DeliveryPayment.fromData(snap.data());
         if (pay.payer != _payment?.payer ||
@@ -374,7 +409,7 @@ class _WorkingUIState extends State<WorkingUI> {
           isCancelPending != _cancelPending ||
           cancelRequestedByHost != _cancelRequestedByHost) {
         final legChanged =
-            widget.gig.hasDropoff &&
+            _gig.hasDropoff &&
             (newStep == GigStep.working) != (_step == GigStep.working);
         setState(() {
           _step = newStep;
@@ -545,12 +580,13 @@ class _WorkingUIState extends State<WorkingUI> {
   }
 
   void _checkGeofence(Position pos) {
-    if (_step != GigStep.navigating) return;
+    // ~1 km point only: arrival is confirmed by hand (see build).
+    if (_step != GigStep.navigating || _approxOnly) return;
     final dist = Geolocator.distanceBetween(
       pos.latitude,
       pos.longitude,
-      widget.gig.position.latitude,
-      widget.gig.position.longitude,
+      _gig.position.latitude,
+      _gig.position.longitude,
     );
     final withinRange = dist <= _arrivedThresholdMeters;
     // Reactive, not a one-shot latch — walking back out of range hides the
@@ -605,7 +641,7 @@ class _WorkingUIState extends State<WorkingUI> {
   /// camera leaves the status unchanged.
   Future<void> _startWork() async {
     final photo = await _takeDeliveryPhoto(DeliveryPhotoKind.pickup);
-    if (widget.gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
+    if (_gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
     await _targetRef.update({
       'status': 'working',
       'workStartedAt': FieldValue.serverTimestamp(),
@@ -618,7 +654,7 @@ class _WorkingUIState extends State<WorkingUI> {
   /// delivery gig the worker first photographs the item at the drop-off.
   Future<void> _completeWork() async {
     final photo = await _takeDeliveryPhoto(DeliveryPhotoKind.dropoff);
-    if (widget.gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
+    if (_gig.hasDropoff && deliveryPhotosRequired && photo == null) return;
     _stopwatch.stop();
     final total = _elapsedOffset + _stopwatch.elapsed;
     await _targetRef.update({
@@ -632,7 +668,7 @@ class _WorkingUIState extends State<WorkingUI> {
 
   // ── Delivery proof photos (pick-up → drop-off gigs only) ──────────────────
   Future<File?> _takeDeliveryPhoto(DeliveryPhotoKind kind) async {
-    if (!widget.gig.hasDropoff || !deliveryPhotosRequired) return null;
+    if (!_gig.hasDropoff || !deliveryPhotosRequired) return null;
     return showDeliveryPhotoStep(context, kind: kind);
   }
 
@@ -644,7 +680,7 @@ class _WorkingUIState extends State<WorkingUI> {
       file: photo,
       progressRef: _targetRef,
       collection: widget.gigCollection,
-      gigId: widget.gig.id,
+      gigId: _gig.id,
       workerUid: uid,
       kind: kind,
     );
@@ -736,11 +772,11 @@ class _WorkingUIState extends State<WorkingUI> {
     if (!mounted) return;
     WorkerPaymentConfirmSheet.show(
       context: context,
-      gigId: widget.gig.id,
+      gigId: _gig.id,
       gigCollection: widget.gigCollection,
-      budget: widget.gig.budget,
-      currencyCode: widget.gig.currencyCode,
-      hostName: widget.gig.hostName,
+      budget: _gig.budget,
+      currencyCode: _gig.currencyCode,
+      hostName: _gig.hostName,
       slotWorkerId: _slotWorkerId,
       onConfirmed: _onPaymentConfirmed,
     );
@@ -752,9 +788,9 @@ class _WorkingUIState extends State<WorkingUI> {
   Future<void> _confirmCashReceived() async {
     final payer = _payment?.payerLabel ?? 'the receiver';
     final snap = await _targetRef.get();
-    final amount = (snap.data()?['finalAmount'] as num?)?.toDouble() ?? widget.gig.budget;
+    final amount = (snap.data()?['finalAmount'] as num?)?.toDouble() ?? _gig.budget;
     if (!mounted) return;
-    final money = CurrencyFormatter.format(amount, widget.gig.currencyCode);
+    final money = CurrencyFormatter.format(amount, _gig.currencyCode);
     final ok = await showCashReceivedModal(
       context,
       payerName: payer,
@@ -767,10 +803,10 @@ class _WorkingUIState extends State<WorkingUI> {
     try {
       final paid = await WorkerPaymentConfirmSheet.completePayment(
         gigCollection: widget.gigCollection,
-        gigId: widget.gig.id,
+        gigId: _gig.id,
         slotWorkerId: _slotWorkerId,
         fallbackAmount: amount,
-        currencyCode: widget.gig.currencyCode,
+        currencyCode: _gig.currencyCode,
       );
       if (!mounted || _ratingShown) return;
       _ratingShown = true;
@@ -810,7 +846,7 @@ class _WorkingUIState extends State<WorkingUI> {
           context: context,
           title: 'Thank You!',
           subtitle:
-              'You have received ${CurrencyFormatter.format(paidAmount, widget.gig.currencyCode)} — great job getting this gig done!',
+              'You have received ${CurrencyFormatter.format(paidAmount, _gig.currencyCode)} — great job getting this gig done!',
           icon: Icons.celebration_rounded,
         );
       } catch (e, st) {
@@ -819,8 +855,8 @@ class _WorkingUIState extends State<WorkingUI> {
     }
     if (!mounted) return;
     _showHostRatingAndComplete({
-      'hostId': widget.gig.hostId,
-      'hostName': widget.gig.hostName,
+      'hostId': _gig.hostId,
+      'hostName': _gig.hostName,
     });
   }
 
@@ -834,9 +870,9 @@ class _WorkingUIState extends State<WorkingUI> {
         rateeId: hostId,
         rateeName: hostName,
         rateeRole: RateeRole.host,
-        gigId: widget.gig.id,
+        gigId: _gig.id,
         gigCollection: widget.gigCollection,
-        gigTitle: widget.gig.title,
+        gigTitle: _gig.title,
         slotWorkerId: _slotWorkerId,
       );
     }
@@ -845,6 +881,9 @@ class _WorkingUIState extends State<WorkingUI> {
 
   // ── Fetch actual road route via OSRM ─────────────────────────────────────
   Future<void> _fetchRoute(LatLng from, LatLng to) async {
+    // Directions to the rounded point would lead somewhere that isn't the
+    // gig; wait for the host to share the exact spot.
+    if (_approxOnly) return;
     try {
       final uri = Uri.parse(
         'https://router.project-osrm.org/route/v1/driving/'
@@ -901,6 +940,7 @@ class _WorkingUIState extends State<WorkingUI> {
     _locationSub?.cancel();
     _locationServiceSub?.cancel();
     _gigSub?.cancel();
+    _exactSub?.cancel();
     _arrivedSoundPlayer.dispose();
     super.dispose();
   }
@@ -920,11 +960,16 @@ class _WorkingUIState extends State<WorkingUI> {
     final stepIndex = GigStep.values.indexOf(_step);
     final baseCopy = workerInstructionFor(
       _step,
-      amount: widget.gig.budget,
-      currencyCode: widget.gig.currencyCode,
+      amount: _gig.budget,
+      currencyCode: _gig.currencyCode,
     );
     // Delivery / errand gigs: say which point each leg is heading to.
-    final copy = !widget.gig.hasDropoff
+    final copy = _approxOnly && _step == GigStep.navigating
+        ? const GigStepCopy(
+            'Head to the gig area',
+            "The host hasn't shared the exact spot yet, so there's no route. Message the host if you need directions, and confirm your arrival once you're there.",
+          )
+        : !_gig.hasDropoff
         ? baseCopy
         : _step == GigStep.navigating
         ? const GigStepCopy(
@@ -969,14 +1014,16 @@ class _WorkingUIState extends State<WorkingUI> {
               gig: _mapGig,
               // Delivery gigs show both points the whole time; the route
               // still leads only to the current leg's target (_mapGig).
-              pickup: widget.gig.hasDropoff ? widget.gig.position : null,
-              dropoff: widget.gig.dropoffPosition,
+              pickup: _gig.hasDropoff ? _gig.position : null,
+              dropoff: _gig.dropoffPosition,
               onDeliveryLeg: _onDeliveryLeg,
               workerLocation: _workerLocation,
               // Once arrived there's no more route to travel — drop the
               // polyline so the map isn't showing stale directions to a
               // place the worker is already at.
-              routePoints: _isTravelling ? _routePoints : const [],
+              routePoints:
+                  _isTravelling && !_approxOnly ? _routePoints : const [],
+              approximate: _approxOnly,
               // Straight-line distance, not the OSRM driving-route distance
               // — this is what the 40m arrival geofence (_checkGeofence)
               // actually compares against, so the number shown here always
@@ -1166,8 +1213,13 @@ class _WorkingUIState extends State<WorkingUI> {
                               elapsed: _step == GigStep.working
                                   ? _fmt(_elapsed)
                                   : null,
-                              arrivedPromptVisible:
-                                  !_cancelPending && _arrivedPromptVisible,
+                              arrivedPromptVisible: !_cancelPending &&
+                                  (_arrivedPromptVisible ||
+                                      (_approxOnly &&
+                                          _step == GigStep.navigating)),
+                              arrivedPromptText: _approxOnly
+                                  ? 'Confirm once you’ve reached the gig.'
+                                  : "You're at the location — confirm your arrival.",
                               onConfirmArrival: _confirmArrival,
                               isCancelPending: _cancelPending,
                               cancelRequestedByHost: _cancelRequestedByHost,
@@ -1178,7 +1230,7 @@ class _WorkingUIState extends State<WorkingUI> {
                                   !_cancelPending && _step == GigStep.working,
                               onGigComplete: _completeWork,
                               accent: kWorkerAccent,
-                              stepLabels: widget.gig.hasDropoff
+                              stepLabels: _gig.hasDropoff
                                   ? kStepLabelsDelivery
                                   : kStepLabels,
                             ),
@@ -1256,7 +1308,27 @@ class _WorkingUIState extends State<WorkingUI> {
                               const SizedBox(height: 12),
                             ],
 
-                            _GigHostCard(gig: widget.gig),
+                            // Exact location not shared yet: ask the host.
+                            if (_exactData == null &&
+                                _step != GigStep.completed) ...[
+                              WorkerExactLocationCard(
+                                collection: widget.gigCollection,
+                                gigId: widget.gig.id,
+                                hostId: widget.gig.hostId,
+                                gigTitle: widget.gig.title,
+                                workerName: context
+                                        .read<CurrentUserProvider>()
+                                        .currentName ??
+                                    '',
+                                workerId:
+                                    FirebaseAuth.instance.currentUser?.uid ?? '',
+                                isDark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+
+                            _GigHostCard(gig: _gig),
 
                             const SizedBox(height: 20),
 
@@ -1315,6 +1387,8 @@ class _ActiveGigMapCard extends StatefulWidget {
   final List<LatLng> routePoints;
   final double? routeDistanceM;
   final double bottomPadding;
+  // Exact location not shared yet: the gig is shown as a ~1 km area.
+  final bool approximate;
 
   const _ActiveGigMapCard({
     super.key,
@@ -1326,6 +1400,7 @@ class _ActiveGigMapCard extends StatefulWidget {
     required this.routePoints,
     this.routeDistanceM,
     this.bottomPadding = 0,
+    this.approximate = false,
   });
 
   @override
@@ -1348,7 +1423,7 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
   @override
   Widget build(BuildContext context) {
     final distText = widget.routeDistanceM != null
-        ? ' · ${fmtDist(widget.routeDistanceM!)}'
+        ? ' · ${widget.approximate ? '~' : ''}${fmtDist(widget.routeDistanceM!)}'
         : '';
     // Below the floating back button / status pill the parent screen draws
     // over this map, so the legend never sits underneath them.
@@ -1363,7 +1438,8 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
             onDeliveryLeg: widget.onDeliveryLeg,
             workerLocation: widget.workerLocation,
             routePoints: widget.routePoints,
-            onDestinationTap: _openNavigation,
+            approximate: widget.approximate,
+            onDestinationTap: widget.approximate ? null : _openNavigation,
             // Smaller than the default 60 so the fixed padding doesn't eat
             // too much of the frame and force excess zoom-out.
             fitPadding: 20,
@@ -1376,7 +1452,9 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
           child: MapInfoChip(
             primaryLabel: 'You',
             primaryDotColor: kWorkerAccent.solid,
-            secondaryLabel: widget.dropoff == null
+            secondaryLabel: widget.approximate
+                ? 'Gig area (~1 km)$distText'
+                : widget.dropoff == null
                 ? 'Gig  - - Route$distText'
                 : widget.onDeliveryLeg
                     ? 'Drop-off  - - Route$distText'
@@ -1399,6 +1477,8 @@ class _ActiveGigMapCardState extends State<_ActiveGigMapCard> {
 // ─────────────────────────────────────────────────────────────────────────────
 // Delivery gig pin colors (the pins themselves: route_pins.dart).
 final _kPickupPin = RoutePin.pickup.color;
+// Radius of the area shown while the exact location isn't shared.
+const double _kAreaRadiusM = 1000;
 final _kDropoffPin = RoutePin.dropoff.color;
 
 class _NavMapCore extends StatefulWidget {
@@ -1412,6 +1492,8 @@ class _NavMapCore extends StatefulWidget {
   final List<LatLng> routePoints;
   final VoidCallback? onDestinationTap;
   final double fitPadding;
+  // Exact location not shared yet: a ~1 km circle instead of the gig pin.
+  final bool approximate;
   // Extra bottom inset, in logical pixels, matching how much of the map
   // the draggable bottom sheet currently covers — keeps the fitted
   // route/markers centered in the visible area instead of behind it.
@@ -1427,6 +1509,7 @@ class _NavMapCore extends StatefulWidget {
     this.onDestinationTap,
     this.fitPadding = 60,
     this.bottomPadding = 0,
+    this.approximate = false,
   });
 
   @override
@@ -1587,6 +1670,7 @@ class _NavMapCoreState extends State<_NavMapCore> {
         ),
       };
     }
+    if (widget.approximate) return {};
     return {
       Marker(
         markerId: const MarkerId('gig'),
@@ -1670,7 +1754,7 @@ class _NavMapCoreState extends State<_NavMapCore> {
           current: !widget.onDeliveryLeg, faded: widget.onDeliveryLeg));
       osmMarkers.add(pinAt(widget.dropoff!, RoutePin.dropoff,
           current: widget.onDeliveryLeg));
-    } else {
+    } else if (!widget.approximate) {
     osmMarkers.add(
       fm.Marker(
         point: gigPos,
@@ -1721,6 +1805,19 @@ class _NavMapCoreState extends State<_NavMapCore> {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.giggre.mobile',
         ),
+        if (widget.approximate)
+          fm.CircleLayer(
+            circles: [
+              fm.CircleMarker(
+                point: gigPos,
+                radius: _kAreaRadiusM,
+                useRadiusInMeter: true,
+                color: Colors.red.withValues(alpha: 0.12),
+                borderColor: Colors.red.withValues(alpha: 0.55),
+                borderStrokeWidth: 2,
+              ),
+            ],
+          ),
         if (routePoints.isNotEmpty)
           fm.PolylineLayer(
             polylines: [
@@ -1761,6 +1858,18 @@ class _NavMapCoreState extends State<_NavMapCore> {
             padding: EdgeInsets.only(bottom: widget.bottomPadding),
             markers: _buildGoogleMarkers(),
             polylines: _buildPolylines(),
+            circles: widget.approximate
+                ? {
+                    Circle(
+                      circleId: const CircleId('gig-area'),
+                      center: gigPos,
+                      radius: _kAreaRadiusM,
+                      fillColor: Colors.red.withValues(alpha: 0.12),
+                      strokeColor: Colors.red.withValues(alpha: 0.55),
+                      strokeWidth: 2,
+                    ),
+                  }
+                : const <Circle>{},
             // No EagerGestureRecognizer override here — this map is now the
             // full-screen background behind a DraggableScrollableSheet, and
             // an eager recognizer on the map would win every gesture arena

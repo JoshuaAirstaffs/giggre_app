@@ -34,6 +34,7 @@ import 'widgets/gig_assigned_popup.dart'; // exports GigAssignedDialog
 import 'widgets/pending_cancellation_card.dart';
 import '../../../widgets/active_gig_bar.dart';
 import '../../../widgets/content_carousel.dart';
+import '../../../core/services/gig_location_privacy.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Main screen
@@ -1278,8 +1279,13 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
         return;
       }
       final pos = await currentPositionOrLastKnown();
+      // Saved rounded to ~1 km: users docs are readable by others (the Host
+      // map, nearby matching), so they never get a worker's exact spot.
       await FirebaseFirestore.instance.collection('users').doc(uid).update({
-        'location': GeoPoint(pos.latitude, pos.longitude),
+        'location': GigLocationPrivacy.approxPoint(
+          GeoPoint(pos.latitude, pos.longitude),
+          uid,
+        ),
       });
     } catch (_) {}
   }

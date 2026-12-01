@@ -49,6 +49,8 @@ import '../../../gig_shared/active_gig_widgets.dart';
 import '../../../gig_shared/post_gig_actions.dart';
 import '../../../gig_shared/user_profile_screen.dart';
 import '../../../tutorial/widgets/tutorial_anchor.dart';
+import '../../../../core/services/gig_location_privacy.dart';
+import '../../../gig_shared/location_request_widgets.dart';
 
 String _generatePaymentCode() {
   final r = Random();
@@ -74,6 +76,12 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
   /// What the host wrote about the job, shown on every layout of this sheet.
   String get _description => (_data?['description'] as String? ?? '').trim();
   StreamSubscription? _gigSub;
+  // The public gig doc only has a ~1 km location and the area; the host
+  // also reads the exact one (core/services/gig_location_privacy.dart) and
+  // [_data] is the two laid together.
+  Map<String, dynamic>? _publicData;
+  Map<String, dynamic>? _exact;
+  StreamSubscription? _exactSub;
   bool _cancelledHandled = false;
   // Firestore's snapshots() always fires once immediately with the current
   // doc state — without this, opening a gig that's already cancelled looks
@@ -138,7 +146,8 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
           final data = snap.data()!;
           final wasFirstSnapshot = _isFirstSnapshot;
           _isFirstSnapshot = false;
-          setState(() => _data = data);
+          _publicData = data;
+          setState(() => _data = GigLocationPrivacy.overlay(data, _exact));
 
           if (!wasFirstSnapshot &&
               data['status'] == 'cancelled' &&
@@ -177,6 +186,15 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             return;
           }
         }, onError: (e) => debugPrint('[GigDetailSheet] gig stream error: $e'));
+    _exactSub = GigLocationPrivacy.exactStream(_collection, widget.gigId)
+        .listen((exact) {
+          if (!mounted) return;
+          _exact = exact;
+          final pub = _publicData;
+          if (pub != null) {
+            setState(() => _data = GigLocationPrivacy.overlay(pub, exact));
+          }
+        });
     _loadFavoriteWorkerIds();
     _sheetController.addListener(_onSheetSizeChanged);
   }
@@ -200,6 +218,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
   @override
   void dispose() {
     _gigSub?.cancel();
+    _exactSub?.cancel();
     _sheetController.dispose();
     super.dispose();
   }
@@ -2121,6 +2140,12 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                     ],
                   ),
                 ],
+                HostLocationRequestsCard(
+                  collection: _collection,
+                  gigId: widget.gigId,
+                  isDark: isDark,
+                  padding: const EdgeInsets.only(top: 12),
+                ),
                 if (_description.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
@@ -2484,6 +2509,12 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
               value: addressOrPlace(drop.address, drop.place).isNotEmpty ? dedupedAddress(addressOrPlace(drop.address, drop.place)) : '—',
             ),
           ],
+          HostLocationRequestsCard(
+            collection: _collection,
+            gigId: widget.gigId,
+            isDark: isDark,
+            padding: const EdgeInsets.only(top: 14),
+          ),
           if (_description.isNotEmpty) ...[
             const SizedBox(height: 14),
             GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
@@ -2949,6 +2980,12 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             ],
             const SizedBox(height: 16),
           ],
+
+          HostLocationRequestsCard(
+            collection: _collection,
+            gigId: widget.gigId,
+            isDark: isDark,
+          ),
 
           // ── Description ─────────────────────────────────────────
           if (_description.isNotEmpty) ...[

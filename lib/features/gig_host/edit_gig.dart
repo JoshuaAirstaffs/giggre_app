@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../core/services/gig_location_privacy.dart';
 
 /// Host-side gig editing for Open and Offered gigs. Same rules as the website
 /// (giggre-website src/lib/host-gigs.ts canEditGig): a gig can only be edited
@@ -80,7 +81,17 @@ Future<void> saveGigEdit({
       }
     }
 
-    tx.update(gigRef, {...fields, 'editedAt': FieldValue.serverTimestamp()});
+    // Location fields: rounded on the public doc, exact on the private one
+    // (core/services/gig_location_privacy.dart).
+    final parts = GigLocationPrivacy.split(fields, gigId: gigId);
+    tx.update(gigRef, {...parts.public, 'editedAt': FieldValue.serverTimestamp()});
+    if (parts.private.isNotEmpty) {
+      tx.set(
+        GigLocationPrivacy.privateRef(collection, gigId),
+        {...parts.private, 'hostId': snap.data()?['hostId']},
+        SetOptions(merge: true),
+      );
+    }
     if (slotFields.isNotEmpty) {
       for (final s in slotSnaps) {
         if (s.exists) tx.update(s.reference, slotFields);
