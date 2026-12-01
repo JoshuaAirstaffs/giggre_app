@@ -6854,15 +6854,28 @@ class _GigLocationSection extends StatefulWidget {
 
 class _GigLocationSectionState extends State<_GigLocationSection> {
   Stream<Map<String, dynamic>?>? _exact;
+  // Whether the public gig doc holds the ~1 km location (posted with location
+  // privacy). Older gigs have no private doc but their public location is
+  // exact, so a worker on one sees the full address as before. Null until
+  // read: the area shows meanwhile.
+  bool? _publicApprox;
 
   @override
   void initState() {
     super.initState();
     if (widget.onGig) {
-      _exact = GigLocationPrivacy.exactStream(
-        GigLocationPrivacy.collectionFor(widget.gig.gigType),
-        widget.gig.id,
-      );
+      final collection = GigLocationPrivacy.collectionFor(widget.gig.gigType);
+      _exact = GigLocationPrivacy.exactStream(collection, widget.gig.id);
+      FirebaseFirestore.instance
+          .collection(collection)
+          .doc(widget.gig.id)
+          .get()
+          .then((g) {
+            if (!mounted) return;
+            setState(() => _publicApprox =
+                g.data()?[GigLocationPrivacy.precisionField] == 'approx');
+          })
+          .catchError((_) {});
     }
   }
 
@@ -6872,7 +6885,8 @@ class _GigLocationSectionState extends State<_GigLocationSection> {
       stream: _exact,
       builder: (context, snap) {
         final exact = snap.data;
-        final fullAddress = widget.onGig && exact != null;
+        final fullAddress =
+            widget.onGig && (exact != null || _publicApprox == false);
         final gig = exact != null ? widget.gig.withExact(exact) : widget.gig;
         final onGig = widget.onGig;
         final locationLabel = widget.locationLabel;
