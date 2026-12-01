@@ -22,6 +22,37 @@ class GigLocationPrivacy {
   /// Set on public gig docs whose location is the rounded one.
   static const precisionField = 'locationPrecision';
 
+  // ── On / off switch ────────────────────────────────────────────────────
+  // general_config/location_privacy { enabled: bool }, toggled from the
+  // admin App Update page. Off (or missing) = new gigs keep their exact
+  // public location, as before this feature — so app versions without it
+  // (3.0.11 and older) keep working until most users have updated.
+  // Edits keep the mode the gig was posted with (see edit_gig.dart).
+  static bool? _enabled;
+  static DateTime? _enabledReadAt;
+
+  /// Whether new gigs get the ~1 km public location. Re-read at most every
+  /// 5 minutes; on a read error the last value (or off) is used.
+  static Future<bool> isEnabled() async {
+    final at = _enabledReadAt;
+    if (_enabled != null && at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 5)) {
+      return _enabled!;
+    }
+    try {
+      final snap = await _db
+          .collection('general_config')
+          .doc('location_privacy')
+          .get()
+          .timeout(const Duration(seconds: 8));
+      _enabled = snap.data()?['enabled'] == true;
+      _enabledReadAt = DateTime.now();
+    } catch (_) {
+      _enabled ??= false;
+    }
+    return _enabled!;
+  }
+
   // Parts of a saved place that name the area, never the street.
   static const _areaPlaceKeys = {
     'city',
@@ -94,12 +125,23 @@ class GigLocationPrivacy {
   /// Splits a gig write (new gig or edit) into the public fields and the
   /// exact ones for [privateRef]. Fields the write doesn't touch stay out of
   /// both; FieldValue.delete() goes to both.
+  ///
+  /// With [approx] false (switch off) the public doc keeps the exact values
+  /// and gets no [precisionField]; the private copy is still written so the
+  /// gig works the same either way.
   static ({Map<String, dynamic> public, Map<String, dynamic> private}) split(
     Map<String, dynamic> fields, {
     required String gigId,
+    bool approx = true,
   }) {
     final pub = Map<String, dynamic>.from(fields);
     final priv = <String, dynamic>{};
+    if (!approx) {
+      for (final key in _exactFields) {
+        if (fields.containsKey(key)) priv[key] = fields[key];
+      }
+      return (public: pub, private: priv);
+    }
     dynamic publicValue(String key, dynamic v) {
       if (v is FieldValue) return v;
       switch (key) {
@@ -134,7 +176,7 @@ class GigLocationPrivacy {
     Map<String, dynamic> fields,
   ) async {
     final ref = _db.collection(collection).doc();
-    final parts = split(fields, gigId: ref.id);
+    final parts = split(fields, gigId: ref.id, approx: await isEnabled());
     final batch = _db.batch()
       ..set(ref, parts.public)
       ..set(privateRef(collection, ref.id), {

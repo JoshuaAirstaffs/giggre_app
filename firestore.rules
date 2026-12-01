@@ -1076,6 +1076,13 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    // 1 km gig location on / off: { enabled: bool }. Read when posting a gig
+    // (lib/core/services/gig_location_privacy.dart isEnabled).
+    match /general_config/location_privacy {
+      allow read: if isAuth();
+      allow write: if isSuperAdmin();
+    }
+
     // Read by every signed-in user at startup (CurrentUserProvider's
     // _listenToGigVisibilityRules) to check allowGigAccessForUnverified —
     // needs the same non-admin read access as maintenance above, or that
