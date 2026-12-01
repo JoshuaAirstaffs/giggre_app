@@ -1069,6 +1069,13 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    // Required update: { minVersion: "3.0.12", message? }. Read before sign-in
+    // (lib/core/widgets/required_update_gate.dart), so public like maintenance.
+    match /general_config/app_update {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
     // Read by every signed-in user at startup (CurrentUserProvider's
     // _listenToGigVisibilityRules) to check allowGigAccessForUnverified —
     // needs the same non-admin read access as maintenance above, or that
