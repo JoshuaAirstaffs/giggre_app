@@ -1856,6 +1856,26 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
     return clusters;
   }
 
+  // Worker locations are saved rounded to ~1 km (GigLocationPrivacy), so
+  // each lone worker also gets a soft 1 km circle: the pin is only roughly
+  // where they are. Clusters keep their plain count pin.
+  static const double _kWorkerAreaRadiusM = 1000;
+
+  Set<Circle> _buildWorkerAreas() {
+    return {
+      for (final cluster in _buildClusters())
+        if (cluster.count == 1 && cluster.singleWorker != null)
+          Circle(
+            circleId: CircleId('area_${cluster.singleWorker!.id}'),
+            center: cluster.center,
+            radius: _kWorkerAreaRadiusM,
+            fillColor: kBlue.withValues(alpha: 0.10),
+            strokeColor: kBlue.withValues(alpha: 0.45),
+            strokeWidth: 1,
+          ),
+    };
+  }
+
   Set<Marker> _buildMarkers() {
     final ctx = _context;
     final clusters = _buildClusters();
@@ -2002,6 +2022,23 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
         fm.TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.giggre.mobile',
+        ),
+        fm.CircleLayer(
+          circles: [
+            for (final cluster in clusters)
+              if (cluster.count == 1 && cluster.singleWorker != null)
+                fm.CircleMarker(
+                  point: ll.LatLng(
+                    cluster.center.latitude,
+                    cluster.center.longitude,
+                  ),
+                  radius: _kWorkerAreaRadiusM,
+                  useRadiusInMeter: true,
+                  color: kBlue.withValues(alpha: 0.10),
+                  borderColor: kBlue.withValues(alpha: 0.45),
+                  borderStrokeWidth: 1,
+                ),
+          ],
         ),
         fm.MarkerLayer(markers: osmMarkers),
       ],
@@ -2541,6 +2578,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                     myLocationButtonEnabled: false,
                     zoomControlsEnabled: false,
                     markers: _buildMarkers(),
+                    circles: _buildWorkerAreas(),
                     onCameraMove: (position) {
                       final newZoom = position.zoom;
                       if ((newZoom - _zoom).abs() >= 0.3) {
@@ -2747,7 +2785,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Tap the map to explore · Zoom in to see individual workers',
+            'Tap the map to explore · Worker locations are approximate (~1 km)',
             style: TextStyle(color: kSub.withValues(alpha: 0.7), fontSize: 11),
           ),
         ),

@@ -3722,6 +3722,28 @@ class _GigMapSectionState extends State<GigMapSection> {
     }
   }
 
+  // Gig locations are public only to ~1 km (GigLocationPrivacy), so each
+  // lone gig pin also gets a soft 1 km circle once zoomed in far enough for
+  // it to mean something; zoomed out the pins and clusters stay as they are.
+  static const double _kGigAreaRadiusM = 1000;
+  static const double _kGigAreaMinZoom = 12.5;
+
+  Iterable<_GigCluster> get _singleGigClustersForAreas => _zoom < _kGigAreaMinZoom
+      ? const []
+      : _buildClusters().where((c) => c.count == 1 && c.singleGig != null);
+
+  Set<Circle> _buildGigAreas() => {
+    for (final c in _singleGigClustersForAreas)
+      Circle(
+        circleId: CircleId('area_${c.singleGig!.id}'),
+        center: c.center,
+        radius: _kGigAreaRadiusM,
+        fillColor: cardAccentForType(c.singleGig!.gigType).withValues(alpha: 0.08),
+        strokeColor: cardAccentForType(c.singleGig!.gigType).withValues(alpha: 0.4),
+        strokeWidth: 1,
+      ),
+  };
+
   List<Marker> _buildGoogleMarkers() {
     final markers = _buildClusters().map((cluster) {
       if (cluster.count == 1 && cluster.singleGig != null) {
@@ -4010,6 +4032,19 @@ class _GigMapSectionState extends State<GigMapSection> {
         fm.TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.giggre.mobile',
+        ),
+        fm.CircleLayer(
+          circles: [
+            for (final c in _singleGigClustersForAreas)
+              fm.CircleMarker(
+                point: ll.LatLng(c.center.latitude, c.center.longitude),
+                radius: _kGigAreaRadiusM,
+                useRadiusInMeter: true,
+                color: cardAccentForType(c.singleGig!.gigType).withValues(alpha: 0.08),
+                borderColor: cardAccentForType(c.singleGig!.gigType).withValues(alpha: 0.4),
+                borderStrokeWidth: 1,
+              ),
+          ],
         ),
         fm.MarkerLayer(markers: osmMarkers),
       ],
@@ -5443,6 +5478,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                     myLocationButtonEnabled: false,
                     zoomControlsEnabled: false,
                     markers: Set<Marker>.from(_buildGoogleMarkers()),
+                    circles: _buildGigAreas(),
                     onCameraMove: (position) {
                       final newZoom = position.zoom;
                       if ((newZoom - _zoom).abs() >= 0.3) {
@@ -5906,6 +5942,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                   myLocationButtonEnabled: false,
                   zoomControlsEnabled: false,
                   markers: Set<Marker>.from(_buildGoogleMarkers()),
+                  circles: _buildGigAreas(),
                   onCameraMove: (pos) {
                     if ((pos.zoom - _zoom).abs() >= 0.3) {
                       setState(() => _zoom = pos.zoom);
