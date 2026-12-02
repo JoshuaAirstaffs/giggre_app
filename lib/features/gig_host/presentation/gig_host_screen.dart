@@ -24,7 +24,6 @@ import '../../../core/services/gms_availability.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/map_style.dart';
 import '../../../core/widgets/entrance_animation.dart';
-import '../../../core/widgets/list_pager.dart';
 import 'post_quick_gig_screen.dart';
 import 'post_open_gig_screen.dart';
 import 'post_offered_gig_screen.dart';
@@ -985,25 +984,6 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
   List<Map<String, dynamic>> _quick = [], _open = [], _offered = [];
   bool _loading = true;
   StreamSubscription? _quickSub, _openSub, _offeredSub;
-  // Pagination (Option P): 10 active gigs per page with a numbered pager.
-  static const int _kPageSize = 10;
-  int _page = 0;
-  final _topKey = GlobalKey();
-
-  // Pager tap: show that page and bring the section heading back into view.
-  void _goToPage(int page) {
-    setState(() => _page = page);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _topKey.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      );
-    });
-  }
 
   @override
   void initState() {
@@ -1102,11 +1082,6 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
     final active = _active;
     if (active.isEmpty) return const SizedBox.shrink();
 
-    final pageCount = ListPager.pageCount(active.length, _kPageSize);
-    // A gig finishing can shrink the list: step back to the last page left.
-    if (_page > pageCount - 1) _page = pageCount - 1;
-    final pageItems = active.skip(_page * _kPageSize).take(_kPageSize).toList();
-
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Padding(
@@ -1118,7 +1093,6 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
             key: ValueKey('active-gigs-${widget.animationGeneration}'),
             type: EntranceAnimationType.fadeInSlideUp,
             child: Row(
-              key: _topKey,
               children: [
                 Container(
                   width: 7,
@@ -1141,24 +1115,15 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
             ),
           ),
           const SizedBox(height: 12),
-          ...pageItems.asMap().entries.map(
+          ...active.asMap().entries.map(
             (entry) => EntranceAnimation(
               key: ValueKey(
-                'active-gig-$_page-${entry.key}-${widget.animationGeneration}',
+                'active-gig-${entry.key}-${widget.animationGeneration}',
               ),
               type: EntranceAnimationType.fadeInSlideUp,
               delay: Duration(milliseconds: entry.key * 40),
               child: HostGigCard(data: entry.value, showActions: false),
             ),
-          ),
-          ListPager(
-            page: _page,
-            totalItems: active.length,
-            pageSize: _kPageSize,
-            accent: kGold,
-            onAccent: const Color(0xFF2A1A00),
-            noun: 'active gigs',
-            onPageChanged: _goToPage,
           ),
         ],
       ),

@@ -599,10 +599,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Option A of the wording mockup: a returning user
+                        // (has picked a mode before) is welcomed back; a new
+                        // one is welcomed in. Matches the card heading below.
                         Text(
-                          firstName.isNotEmpty
-                              ? 'Hey, $firstName 👋'
-                              : 'Welcome back 👋',
+                          _selectedRole != null
+                              ? (firstName.isNotEmpty
+                                    ? 'Welcome back, $firstName'
+                                    : 'Welcome back')
+                              : (firstName.isNotEmpty
+                                    ? 'Hi, $firstName'
+                                    : 'Welcome to Giggre'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -613,7 +620,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Choose a mode to get started',
+                          _selectedRole != null
+                              ? 'Pick up where you left off'
+                              : firstName.isNotEmpty
+                              ? 'Welcome to Giggre'
+                              : 'Choose how you want to start',
                           style: TextStyle(color: secondaryText, fontSize: 13),
                         ),
                       ],
@@ -920,7 +931,7 @@ class _IconSquareButton extends StatelessWidget {
 //  Role segmented control
 // ─────────────────────────────────────────────
 // Gig Worker / Gig Host picker (refined Option L of the role-picker mockup):
-// a card titled "What would you like to do?" holding two round icon
+// a card titled "Start as…" holding two round icon
 // buttons. One tap opens that dashboard (no selected state, no Continue
 // button). Each orb has a soft gradient and a glow in its mode colour,
 // presses in with a small lift of the icon, and the mode used last gets a
@@ -957,8 +968,10 @@ class _RoleSegmentedControl extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // New account: "Start as…". Returning: "Continue as…" (the mode
+          // used last is ringed below).
           Text(
-            'What would you like to do?',
+            lastRole == null ? 'Start as…' : 'Continue as…',
             style: TextStyle(
               color: dark ? const Color(0xFFEEF3F9) : const Color(0xFF17263D),
               fontSize: 16,
@@ -974,7 +987,7 @@ class _RoleSegmentedControl extends StatelessWidget {
                 child: _RoleOrb(
                   svg: kRoleWorkerSvg,
                   label: 'Gig Worker',
-                  subtitle: 'Find gigs & earn',
+                  subtitle: 'Find gigs nearby',
                   gradient: dark
                       ? const [Color(0xFF1E4E86), Color(0xFF163A63)]
                       : const [Color(0xFFEAF3FF), Color(0xFFCFE2FA)],
@@ -990,7 +1003,7 @@ class _RoleSegmentedControl extends StatelessWidget {
                 child: _RoleOrb(
                   svg: kRoleHostSvg,
                   label: 'Gig Host',
-                  subtitle: 'Post gigs & hire',
+                  subtitle: 'Get help nearby',
                   gradient: dark
                       ? const [Color(0xFF6B4A12), Color(0xFF4A3410)]
                       : const [Color(0xFFFFF6E3), Color(0xFFFFE1A8)],

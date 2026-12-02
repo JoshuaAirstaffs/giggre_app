@@ -22,7 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/entrance_animation.dart';
-import '../../../../core/widgets/list_pager.dart';
 import '../../../../core/theme/map_style.dart';
 import '../../../../core/services/gms_availability.dart';
 import '../../../../core/utils/country_check.dart';
@@ -44,6 +43,7 @@ import '../../../../core/widgets/skill_icon.dart';
 import '../../../../core/services/skill_icon_service.dart';
 import '../../../../core/services/viewed_gigs_store.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../core/services/gig_location_privacy.dart';
 import '../../../gig_shared/location_request_widgets.dart';
 
@@ -1917,12 +1917,7 @@ class _GigMapSectionState extends State<GigMapSection> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   static const int _kListPageSize = 10;
-  // Gig list pagination (Option P): 10 per page with a numbered pager.
-  int _listPage = 0;
-  // Search + sort + filters the current page belongs to; when it changes
-  // the list starts again at page 1.
-  String? _listPageKey;
-  final _listTopKey = GlobalKey();
+  int _visibleListCount = _kListPageSize;
 
   // ── Saved filters ───────────────────────────────────────────────────────
   // The worker's filter choices (skills, distance, date, pay type, pin
@@ -3591,7 +3586,7 @@ class _GigMapSectionState extends State<GigMapSection> {
   void _setSort(_GigSort sort) {
     setState(() {
       _sort = sort;
-      _listPage = 0;
+      _visibleListCount = _kListPageSize;
     });
     _saveFilters();
   }
@@ -5657,36 +5652,18 @@ class _GigMapSectionState extends State<GigMapSection> {
         : _sorted(
             _unfilteredGigs.where((g) => !shownIds.contains(g.id)).toList(),
           );
-    // Results first, then the other gigs, 10 to a page. The end-of-results
-    // marker sits before the first "other" gig on whichever page it falls.
-    final allGigs = <GigMarkerData>[...filtered, ...others];
-    final pageKey =
-        '${_searchQuery.trim()}|${_sort.name}|${jsonEncode(_filtersToJson())}';
-    if (_listPageKey != pageKey) {
-      _listPageKey = pageKey;
-      _listPage = 0;
-    }
-    final pageCount = ListPager.pageCount(allGigs.length, _kListPageSize);
-    // A live update can shrink the list: step back to the last page left.
-    if (_listPage > pageCount - 1) _listPage = pageCount - 1;
-    final pageStart = _listPage * _kListPageSize;
-    final pageEnd = pageStart + _kListPageSize < allGigs.length
-        ? pageStart + _kListPageSize
-        : allGigs.length;
     // Each entry is a gig, or null for the marker between the two parts.
     final items = <GigMarkerData?>[
-      for (var i = pageStart; i < pageEnd; i++) ...[
-        if (others.isNotEmpty && i == filtered.length) null,
-        allGigs[i],
-      ],
+      ...filtered,
+      if (others.isNotEmpty) null,
+      ...others,
     ];
-    final hasMore = _listPage < pageCount - 1;
+    final hasMore = _visibleListCount < items.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          key: _listTopKey,
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
@@ -5703,7 +5680,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                   controller: _searchController,
                   onChanged: (v) => setState(() {
                     _searchQuery = v;
-                    _listPage = 0;
+                    _visibleListCount = _kListPageSize;
                   }),
                   style: TextStyle(
                     fontSize: 12.5,
@@ -5751,12 +5728,18 @@ class _GigMapSectionState extends State<GigMapSection> {
             _buildFallbackBanners(showButton: false),
           Column(
             children: [
-              for (final entry in items.asMap().entries)
+              for (final entry
+                  in items.take(_visibleListCount).toList().asMap().entries)
                 if (entry.value == null)
-                  _endOfResultsMarker(matchCount: filtered.length)
+                  _listItemWrapper(
+                    index: entry.key,
+                    hasMore: hasMore,
+                    child: _endOfResultsMarker(matchCount: filtered.length),
+                  )
                 else ...[
-                  KeyedSubtree(
-                    key: ValueKey('gig-list-${entry.value!.id}'),
+                  _listItemWrapper(
+                    index: entry.key,
+                    hasMore: hasMore,
                     child: _GigListCard(
                       gig: entry.value!,
                       isViewed: viewedIds.contains(entry.value!.id),
@@ -5787,12 +5770,6 @@ class _GigMapSectionState extends State<GigMapSection> {
                   const SizedBox(height: 10),
                 ],
             ],
-          ),
-          ListPager(
-            page: _listPage,
-            totalItems: allGigs.length,
-            pageSize: _kListPageSize,
-            onPageChanged: _goToListPage,
           ),
           // Nothing outside the filters: just say it's the end.
           if (!hasMore && others.isEmpty && filtered.isNotEmpty)
@@ -5845,20 +5822,31 @@ class _GigMapSectionState extends State<GigMapSection> {
     );
   }
 
-  // Pager tap: show that page and bring the top of the list back into
-  // view (only scrolls up, never past the map).
-  void _goToListPage(int page) {
-    setState(() => _listPage = page);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _listTopKey.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+  /// Infinite scroll for the gig list. All gigs are already in memory; the
+  /// list renders [_kListPageSize] at a time. When the 8th card of the latest
+  /// batch scrolls into view, the next batch is added, so it's laid out before
+  /// the user reaches the end. No entrance animation, so cards look like they
+  /// were always there.
+  static const int _kLoadAheadFromEnd = 3;
+
+  Widget _listItemWrapper({
+    required int index,
+    required bool hasMore,
+    required Widget child,
+  }) {
+    if (hasMore && index == _visibleListCount - _kLoadAheadFromEnd) {
+      final threshold = _visibleListCount;
+      return VisibilityDetector(
+        key: ValueKey('gig-list-load-more-$threshold'),
+        onVisibilityChanged: (info) {
+          if (!mounted || info.visibleFraction <= 0) return;
+          if (_visibleListCount != threshold) return;
+          setState(() => _visibleListCount += _kListPageSize);
+        },
+        child: child,
       );
-    });
+    }
+    return child;
   }
 
   String _fmtDistance(double meters) => DistanceUnits.format(meters);
