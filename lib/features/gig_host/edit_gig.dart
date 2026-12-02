@@ -82,8 +82,13 @@ Future<void> saveGigEdit({
     }
 
     // Location fields: rounded on the public doc, exact on the private one
-    // (core/services/gig_location_privacy.dart).
-    final parts = GigLocationPrivacy.split(fields, gigId: gigId);
+    // (core/services/gig_location_privacy.dart) — only for gigs posted with
+    // the 1 km location on; an exact gig stays exact when edited.
+    final parts = GigLocationPrivacy.split(
+      fields,
+      gigId: gigId,
+      approx: snap.data()?[GigLocationPrivacy.precisionField] == 'approx',
+    );
     tx.update(gigRef, {...parts.public, 'editedAt': FieldValue.serverTimestamp()});
     if (parts.private.isNotEmpty) {
       tx.set(

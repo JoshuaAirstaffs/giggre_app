@@ -179,7 +179,18 @@ class _WorkingUIState extends State<WorkingUI> {
       _exactData == null ? widget.gig : widget.gig.withExact(_exactData!);
   // Only the ~1 km point is known: no route, no automatic arrival, and the
   // map shows an area circle instead of a pin.
-  bool get _approxOnly => _exactData == null;
+  // Only gigs posted with location privacy (public doc marked
+  // locationPrecision: 'approx') are approximate. Older gigs have no private
+  // doc but their public location IS exact, so they work as before.
+  bool _publicApprox = false;
+  // This worker's exact-location request: null, pending, approved, denied.
+  String? _locRequestStatus;
+  StreamSubscription? _locRequestSub;
+  bool get _approxOnly => _exactData == null && _publicApprox;
+  // With only the ~1 km pin the worker can't know where to go, so arrival
+  // waits for the host to share the exact spot. If the host declines, they
+  // arrange the meeting point in chat and the worker confirms by hand.
+  bool get _arrivalNeedsExact => _approxOnly && _locRequestStatus != 'denied';
 
   GigStep _lastActiveStep = GigStep.navigating;
   String _lastStatusString = 'navigating';
@@ -280,6 +291,18 @@ class _WorkingUIState extends State<WorkingUI> {
       }
     });
     _sheetController.addListener(_onSheetSizeChanged);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      _locRequestSub = GigLocationPrivacy.requestStatus(
+        widget.gigCollection,
+        widget.gig.id,
+        uid,
+      ).listen((st) {
+        if (mounted && st != _locRequestStatus) {
+          setState(() => _locRequestStatus = st);
+        }
+      });
+    }
     _exactSub = GigLocationPrivacy.exactStream(
       widget.gigCollection,
       widget.gig.id,
@@ -322,16 +345,19 @@ class _WorkingUIState extends State<WorkingUI> {
   Future<void> _init() async {
     await _resolveSlotRef();
     if (!mounted) return;
-    if (_gig.hasDropoff) {
-      try {
-        final g = await FirebaseFirestore.instance
-            .collection(widget.gigCollection)
-            .doc(_gig.id)
-            .get();
-        if (mounted) setState(() => _payment = DeliveryPayment.fromData(g.data()));
-      } catch (_) {}
-      if (!mounted) return;
-    }
+    try {
+      final g = await FirebaseFirestore.instance
+          .collection(widget.gigCollection)
+          .doc(_gig.id)
+          .get();
+      if (mounted) {
+        setState(() {
+          _publicApprox = g.data()?[GigLocationPrivacy.precisionField] == 'approx';
+          if (_gig.hasDropoff) _payment = DeliveryPayment.fromData(g.data());
+        });
+      }
+    } catch (_) {}
+    if (!mounted) return;
     _listenGig();
     _startLocation();
     _restoreElapsedIfWorking();
@@ -941,6 +967,7 @@ class _WorkingUIState extends State<WorkingUI> {
     _locationServiceSub?.cancel();
     _gigSub?.cancel();
     _exactSub?.cancel();
+    _locRequestSub?.cancel();
     _arrivedSoundPlayer.dispose();
     super.dispose();
   }
@@ -964,10 +991,22 @@ class _WorkingUIState extends State<WorkingUI> {
       currencyCode: _gig.currencyCode,
     );
     // Delivery / errand gigs: say which point each leg is heading to.
-    final copy = _approxOnly && _step == GigStep.navigating
+    final copy = _arrivalNeedsExact && _step == GigStep.navigating
+        ? (_gig.hasDropoff
+              // One request covers the whole delivery: the shared location
+              // holds both the pick-up and the drop-off.
+              ? const GigStepCopy(
+                  'Get the exact pick-up first',
+                  "The host hasn't shared the exact pick-up yet. Ask for it below — once they share it you'll get the route to the pick-up and the drop-off.",
+                )
+              : const GigStepCopy(
+                  'Get the exact location first',
+                  "The host hasn't shared the exact spot yet. Ask for it below — the route and arrival check unlock once they share it.",
+                ))
+        : _approxOnly && _step == GigStep.navigating
         ? const GigStepCopy(
-            'Head to the gig area',
-            "The host hasn't shared the exact spot yet, so there's no route. Message the host if you need directions, and confirm your arrival once you're there.",
+            'Head to the meeting point',
+            "The host kept the exact spot private. Agree on where to meet in chat, and confirm your arrival once you're there.",
           )
         : !_gig.hasDropoff
         ? baseCopy
@@ -1216,6 +1255,7 @@ class _WorkingUIState extends State<WorkingUI> {
                               arrivedPromptVisible: !_cancelPending &&
                                   (_arrivedPromptVisible ||
                                       (_approxOnly &&
+                                          !_arrivalNeedsExact &&
                                           _step == GigStep.navigating)),
                               arrivedPromptText: _approxOnly
                                   ? 'Confirm once you’ve reached the gig.'
@@ -1309,7 +1349,7 @@ class _WorkingUIState extends State<WorkingUI> {
                             ],
 
                             // Exact location not shared yet: ask the host.
-                            if (_exactData == null &&
+                            if (_approxOnly &&
                                 _step != GigStep.completed) ...[
                               WorkerExactLocationCard(
                                 collection: widget.gigCollection,

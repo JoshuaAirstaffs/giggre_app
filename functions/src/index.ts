@@ -1620,6 +1620,9 @@ export {
   onOfferedGigLocationAnswered,
 } from "./locationRequests";
 
+// Scheduled advertisement pushes from the admin Notifications page. See functions/src/announcements.ts.
+export { sendScheduledAnnouncements } from "./announcements";
+
 // Group chats. See functions/src/groupChats.ts.
 export {
   createGroup,

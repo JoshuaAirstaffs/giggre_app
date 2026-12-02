@@ -330,7 +330,7 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
   static Future<void> initNotifications() async {
     if (_notificationsInitialized) return;
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_giggre'),
       iOS: DarwinInitializationSettings(),
     );
     await _notifications.initialize(
@@ -463,6 +463,17 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
         'gig_points_v1',
         'Gig Points',
         description: 'Notifications when you earn Gig Points for a completed gig',
+        importance: Importance.high,
+      ),
+    );
+    // News and offers admins send from the admin site's Notifications page —
+    // see functions/src/announcements.ts (channelId 'announcements_v1').
+    // Its own channel so users can mute promos without muting gig alerts.
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'announcements_v1',
+        'Announcements',
+        description: 'News and offers from Giggre',
         importance: Importance.high,
       ),
     );

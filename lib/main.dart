@@ -16,6 +16,7 @@ import 'package:giggre_app/core/services/referral_link_service.dart';
 import 'package:giggre_app/core/services/sign_out_service.dart';
 import 'package:giggre_app/screens/chat/chat.dart';
 import 'package:giggre_app/screens/maintenance_screen.dart';
+import 'package:giggre_app/core/widgets/required_update_gate.dart';
 import 'package:provider/provider.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
@@ -686,14 +687,18 @@ class GiggreApp extends StatelessWidget {
       theme: ThemeProvider.lightTheme,
       darkTheme: ThemeProvider.darkTheme,
       themeMode: themeProvider.mode,
-      builder: (context, child) => TutorialOverlayHost(
-        child: AppUpdateChecker(
-          child: Stack(
-            children: [
-              child ?? const SizedBox(),
-              LiveSupportBubble(navigatorKey: navigatorKey), // TEMP: live support
-              LocationGate(navigatorKey: navigatorKey),
-            ],
+      // RequiredUpdateGate is outermost: below general_config/app_update's
+      // minVersion, nothing else in the app (overlays, prompts) shows.
+      builder: (context, child) => RequiredUpdateGate(
+        child: TutorialOverlayHost(
+          child: AppUpdateChecker(
+            child: Stack(
+              children: [
+                child ?? const SizedBox(),
+                LiveSupportBubble(navigatorKey: navigatorKey), // TEMP: live support
+                LocationGate(navigatorKey: navigatorKey),
+              ],
+            ),
           ),
         ),
       ),
