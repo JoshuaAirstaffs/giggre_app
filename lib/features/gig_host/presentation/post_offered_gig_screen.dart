@@ -45,6 +45,7 @@ import 'widgets/task_type_picker.dart';
 import 'widgets/gig_images_picker.dart';
 import 'widgets/skill_picker_sheet.dart';
 import '../../../core/services/gig_location_privacy.dart';
+import '../../../core/utils/host_display_name.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Experience level options
@@ -814,9 +815,12 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
       // tracked work duration, not from any hours guessed at posting time.
       final budget = rate;
       final workDurationHours = double.tryParse(_workDurationCtrl.text.trim());
+      // Business Name when the host set one, else their full name.
+      final hostName =
+          await fetchHostDisplayName(uid, fallback: widget.hostName);
       final gig = OfferedGigModel(
         hostId: uid,
-        hostName: widget.hostName,
+        hostName: hostName,
         // Legacy single-recipient shape stays exactly as before — the
         // subcollection is only used once there's genuinely more than one
         // recipient to track independently.
@@ -945,7 +949,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
               gigId: gigRef.id,
               gigCollection: 'offered_gigs',
               hostId: uid,
-              hostName: widget.hostName,
+              hostName: hostName,
               rate: rate,
               currencyCode: currency,
               status: 'offered',
