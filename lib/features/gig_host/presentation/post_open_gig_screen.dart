@@ -42,6 +42,7 @@ import 'widgets/task_type_picker.dart';
 import 'widgets/gig_images_picker.dart';
 import 'widgets/skill_picker_sheet.dart';
 import '../../../core/services/gig_location_privacy.dart';
+import '../../../core/utils/host_display_name.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Experience level options
@@ -676,9 +677,12 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
       // tracked work duration, not from any hours guessed at posting time.
       final budget = rate;
       final workDurationHours = double.tryParse(_workDurationCtrl.text.trim());
+      // Business Name when the host set one, else their full name.
+      final hostName =
+          await fetchHostDisplayName(uid, fallback: widget.hostName);
       final gig = OpenGigModel(
         hostId: uid,
-        hostName: widget.hostName,
+        hostName: hostName,
         title: _titleCtrl.text.trim(),
         description: _descCtrl.text.trim(),
         requiredSkills: [_selectedSkill!],

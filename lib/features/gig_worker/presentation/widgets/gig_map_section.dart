@@ -86,6 +86,8 @@ class GigMarkerData {
   // are currently filled. 1/0 == a legacy single-worker gig.
   final int workerSlots;
   final int filledSlotCount;
+  // Host closed the remaining spots (_closeRemainingSlots): no new workers.
+  final bool slotsClosed;
 
   const GigMarkerData({
     required this.id,
@@ -113,6 +115,7 @@ class GigMarkerData {
     this.applicantCount = 0,
     this.workerSlots = 1,
     this.filledSlotCount = 0,
+    this.slotsClosed = false,
     this.place = const {},
     this.dropoffPosition,
     this.dropoffAddress = '',
@@ -157,6 +160,7 @@ class GigMarkerData {
         applicantCount: applicantCount,
         workerSlots: workerSlots,
         filledSlotCount: filledSlotCount,
+      slotsClosed: slotsClosed,
         place: place,
         dropoffPosition: dropoffPosition,
         dropoffAddress: dropoffAddress,
@@ -203,6 +207,7 @@ class GigMarkerData {
       applicantCount: applicantCount,
       workerSlots: workerSlots,
       filledSlotCount: filledSlotCount,
+      slotsClosed: slotsClosed,
       place: exact.containsKey('place') ? strMap(exact['place']) : place,
       dropoffPosition: drop is GeoPoint
           ? LatLng(drop.latitude, drop.longitude)
@@ -221,6 +226,19 @@ class GigMarkerData {
 
   bool get isMultiWorker => workerSlots > 1;
   int get openSlots => (workerSlots - filledSlotCount).clamp(0, workerSlots);
+
+  /// An open gig someone is already on that takes no more workers. Still
+  /// shown to other workers (list: at the bottom; map: as usual) but it
+  /// can't be applied to.
+  bool get isTaken {
+    if (gigType != 'open') return false;
+    if (slotsClosed) return true;
+    if (isMultiWorker) {
+      return !((status == 'open' || status == 'partially_filled') &&
+          openSlots > 0);
+    }
+    return status != 'open';
+  }
 }
 
 // Downward-pointing tail below the OSM salary pill, matching the triangle
@@ -389,6 +407,7 @@ GigMarkerData? gigMarkerFromDoc(
     applicantCount: type == 'open' ? applicants.length : 0,
     workerSlots: (data['workerSlots'] as num?)?.toInt() ?? 1,
     filledSlotCount: (data['filledSlotCount'] as num?)?.toInt() ?? 0,
+    slotsClosed: data['slotsClosed'] == true,
     place: {
       for (final MapEntry(:key, :value)
           in ((data['place'] as Map?) ?? const {}).entries)
@@ -933,10 +952,7 @@ void showFullGigDetailSheet(
   // stays in sync with what actually happens when Apply is tapped.
   final isActive = gig.gigType == 'offered'
       ? gig.status == 'offered'
-      : gig.isMultiWorker
-      ? (gig.status == 'open' || gig.status == 'partially_filled') &&
-            gig.openSlots > 0
-      : gig.status == 'open';
+      : !gig.isTaken;
 
   List<String> missingSkills() {
     // A skill typed under "Other" isn't in anyone's profile — anyone can apply.
@@ -1640,7 +1656,9 @@ void showFullGigDetailSheet(
                   ),
                   child: Center(
                     child: Text(
-                      'This gig is no longer available',
+                      gig.isTaken
+                          ? 'Someone is already working on this gig'
+                          : 'This gig is no longer available',
                       style: TextStyle(
                         color: kSub,
                         fontWeight: FontWeight.w700,
@@ -2872,24 +2890,30 @@ class _GigMapSectionState extends State<GigMapSection> {
     }
   }
 
+  // Open gigs still taking workers, plus ones already underway: those stay
+  // visible (taken, at the bottom of the list) instead of vanishing.
+  static const _kOpenGigListStatuses = [
+    'open',
+    'partially_filled',
+    'filled',
+    'in_progress',
+    'navigating',
+    'arrived',
+    'working',
+    'task_complete',
+    'payment',
+    'cancellation_requested',
+  ];
+
   void _startOpenSub(FirebaseFirestore db) {
     _openSub = db
         .collection('open_gigs')
-        // A multi-worker gig moves to 'partially_filled' the moment its
-        // first slot is taken — it still needs to show up here for every
-        // other worker as long as it has open slots left (openSlots > 0
-        // below), so 'open' alone would wrongly hide it after slot 1.
-        .where('status', whereIn: ['open', 'partially_filled'])
+        .where('status', whereIn: _kOpenGigListStatuses)
         .snapshots()
         .listen(
           (s) {
             final all = s.docs
                 .where((d) => (d.data()['hostId'] as String?) != widget.uid)
-                // Host closed remaining spots (_closeRemainingSlots) — that
-                // only sets this flag, deliberately leaving workerSlots/
-                // status untouched so the host's own tracking view keeps
-                // treating the gig as multi-worker/active.
-                .where((d) => d.data()['slotsClosed'] != true)
                 .map(
                   (d) => gigMarkerFromDoc(
                     d.id,
@@ -2899,7 +2923,8 @@ class _GigMapSectionState extends State<GigMapSection> {
                   ),
                 )
                 .whereType<GigMarkerData>()
-                .where((g) => g.openSlots > 0)
+                // The worker's own gig in progress isn't someone else's.
+                .where((g) => g.assignedWorkerId != widget.uid)
                 .toList();
             setState(() {
               _openGigs = all;
@@ -3578,6 +3603,8 @@ class _GigMapSectionState extends State<GigMapSection> {
     }
 
     return [...gigs]..sort((a, b) {
+      // Taken gigs (someone already working) always go last.
+      if (a.isTaken != b.isTaken) return a.isTaken ? 1 : -1;
       final c = cmp(a, b);
       return c != 0 ? c : newest(a, b);
     });
@@ -6280,7 +6307,11 @@ class _GigListCard extends StatelessWidget {
     const fallbackIcon = Icons.handshake_outlined;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
+    // Taken gigs (someone already working) are dimmed: still tappable to
+    // look at, but clearly not up for grabs.
+    return Opacity(
+      opacity: gig.isTaken ? 0.55 : 1,
+      child: GestureDetector(
       onTap: onTap,
       // Same background for every card (a tint on viewed cards read as
       // "disabled"). Unseen = outline + bold title; viewed = no outline +
@@ -6376,7 +6407,27 @@ class _GigListCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        if (gig.isMultiWorker) ...[
+                        if (gig.isTaken) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kSub.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'Taken',
+                              style: TextStyle(
+                                color: kSub,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ] else if (gig.isMultiWorker) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -6605,6 +6656,7 @@ class _GigListCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

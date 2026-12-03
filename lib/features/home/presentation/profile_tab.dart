@@ -598,6 +598,23 @@ class _ProfileTabState extends State<ProfileTab> {
                         cardColor: cardColor,
                         onSurface: onSurface,
                       ),
+                      // Business Name replaces the full name on gigs (hostDisplayName).
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline_rounded, size: 14, color: kSub),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'If filled in, workers will see this as your name on gigs you post. Leave it blank to use your full name.',
+                                style: TextStyle(color: kSub, fontSize: 11.5, height: 1.35),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       _EditField(
                         ctrl: phoneCtrl,
