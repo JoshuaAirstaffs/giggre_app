@@ -5,6 +5,7 @@ import '../../../../core/services/rating_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../chat/worker_message_action.dart';
+import 'package:giggre_app/core/services/batch_reads.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Favorite Workers sheet
@@ -41,9 +42,8 @@ class _FavoriteWorkersSheetState extends State<FavoriteWorkersSheet> {
       return;
     }
 
-    final docs = await Future.wait(
-      ids.map((id) => db.collection('users').doc(id).get()),
-    );
+    // One query per 30 workers instead of one per worker.
+    final docs = await BatchReads.inOrder(db.collection('users'), ids);
 
     final workers = <Map<String, dynamic>>[];
     for (final doc in docs) {

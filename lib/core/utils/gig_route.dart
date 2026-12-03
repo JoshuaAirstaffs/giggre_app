@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'gig_area.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 // ── Pick-up → drop-off gigs ─────────────────────────────────────────────────
 //
@@ -76,8 +77,16 @@ class RouteGigRules {
     try {
       final db = FirebaseFirestore.instance;
       final res = await Future.wait([
-        db.collection('skills').get(),
-        db.collection('gsin_task_types').get(),
+        CachedReads.query(
+          db.collection('skills'),
+          key: 'skills',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+        CachedReads.query(
+          db.collection('gsin_task_types'),
+          key: 'gsin_task_types',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
       ]);
       final routeSkillIds = <String>{};
       for (final d in res[0].docs) {

@@ -43,6 +43,7 @@ import 'widgets/gig_images_picker.dart';
 import 'widgets/skill_picker_sheet.dart';
 import '../../../core/services/gig_location_privacy.dart';
 import '../../../core/utils/host_display_name.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Experience level options
@@ -1337,7 +1338,11 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   // ── Fetch skills from Firestore /skills ────────────────────────────────────
   Future<void> _fetchSkills() async {
     try {
-      final snap = await FirebaseFirestore.instance.collection('skills').get();
+      final snap = await CachedReads.query(
+        FirebaseFirestore.instance.collection('skills'),
+        key: 'skills',
+        maxAge: CachedReads.referenceMaxAge,
+      );
       final list =
           snap.docs
               .where((d) => d.id != '_counter')

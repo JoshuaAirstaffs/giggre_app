@@ -36,6 +36,8 @@ import 'widgets/gig_detail_sheet.dart';
 import 'widgets/host_gig_card.dart';
 import 'host_gigs_screen.dart';
 import '../../../core/widgets/skill_icon.dart';
+import '../../../core/widgets/lazy_section.dart';
+import '../../../core/services/batch_reads.dart';
 
 class GigHostScreen extends StatefulWidget {
   // True when hosted as the Home tab root inside HostShell — suppresses the
@@ -266,9 +268,14 @@ class _GigHostScreenState extends State<GigHostScreen> {
                 const SizedBox(height: 24),
 
                 // ── Active Gigs ──────────────────────────────────
-                _ActiveGigsSection(
-                  uid: uid,
-                  animationGeneration: widget.animationGeneration,
+                // Below the first screen: its three live gig listeners
+                // start once scrolled near (core/widgets/lazy_section.dart).
+                LazySection(
+                  placeholderHeight: 0,
+                  builder: (_) => _ActiveGigsSection(
+                    uid: uid,
+                    animationGeneration: widget.animationGeneration,
+                  ),
                 ),
 
                 // ── Your Gigs ──────────────────────────────────
@@ -306,9 +313,12 @@ class _GigHostScreenState extends State<GigHostScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _GigPreviewList(
-                  uid: uid,
-                  animationGeneration: widget.animationGeneration,
+                LazySection(
+                  placeholderHeight: 240,
+                  builder: (_) => _GigPreviewList(
+                    uid: uid,
+                    animationGeneration: widget.animationGeneration,
+                  ),
                 ),
               ]),
             ),
@@ -2014,19 +2024,12 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
     String workerId,
   ) async {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    int count = 0;
-    for (final col in ['quick_gigs', 'open_gigs', 'offered_gigs']) {
-      final snap = await FirebaseFirestore.instance
-          .collection(col)
-          .where('workerId', isEqualTo: workerId)
-          .where('status', isEqualTo: 'completed')
-          .get();
-      count += snap.docs.length;
-    }
-    final hostDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
+    // The 3 gig-type counts and the host's favorites, all at once.
+    final (counts, hostDoc) = await (
+      BatchReads.completedGigCounts([workerId]),
+      FirebaseFirestore.instance.collection('users').doc(uid).get(),
+    ).wait;
+    final count = counts[workerId] ?? 0;
     final favIds =
         (hostDoc.data()?['favoriteWorkerIds'] as List?)?.cast<String>() ?? [];
     return (completedGigs: count, isFavorite: favIds.contains(workerId));
@@ -2756,8 +2759,12 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
         ),
         const SizedBox(height: 24),
 
-        // Online workers list — between the map and Your Gigs
-        _buildOnlineWorkersList(context),
+        // Online workers list — between the map and Your Gigs. Built once
+        // scrolled near (core/widgets/lazy_section.dart).
+        LazySection(
+          placeholderHeight: 320,
+          builder: (context) => _buildOnlineWorkersList(context),
+        ),
       ],
     );
   }
@@ -2828,19 +2835,12 @@ class _ClusterWorkerTileState extends State<_ClusterWorkerTile> {
 
   Future<void> _fetchData() async {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    int count = 0;
-    for (final col in ['quick_gigs', 'open_gigs', 'offered_gigs']) {
-      final snap = await FirebaseFirestore.instance
-          .collection(col)
-          .where('workerId', isEqualTo: widget.w.id)
-          .where('status', isEqualTo: 'completed')
-          .get();
-      count += snap.docs.length;
-    }
-    final hostDoc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
+    // The 3 gig-type counts and the host's favorites, all at once.
+    final (counts, hostDoc) = await (
+      BatchReads.completedGigCounts([widget.w.id]),
+      FirebaseFirestore.instance.collection('users').doc(uid).get(),
+    ).wait;
+    final count = counts[widget.w.id] ?? 0;
     final favIds =
         (hostDoc.data()?['favoriteWorkerIds'] as List?)?.cast<String>() ?? [];
     if (!mounted) return;

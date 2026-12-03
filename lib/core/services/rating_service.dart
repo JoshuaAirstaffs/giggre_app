@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../models/pending_rating.dart';
 import '../models/rating_review.dart';
 import '../models/submitted_rating.dart';
+import 'package:giggre_app/core/services/batch_reads.dart';
 
 /// Which side of the gig is being rated. `worker` means a host is rating the
 /// worker they hired; `host` means a worker is rating the host who hired them.
@@ -435,18 +436,26 @@ class RatingService {
   static Future<Map<String, String>> _gigTitles(Set<String> paths) async {
     if (paths.isEmpty) return {};
     final db = FirebaseFirestore.instance;
-    final entries = await Future.wait(
-      paths.map((path) async {
-        final parts = path.split('/');
+    // One query per gig type (per 30 gigs) instead of one per gig.
+    final idsByCollection = <String, List<String>>{};
+    for (final path in paths) {
+      final parts = path.split('/');
+      if (parts.length < 2) continue;
+      idsByCollection.putIfAbsent(parts[0], () => []).add(parts[1]);
+    }
+    final titles = <String, String>{};
+    await Future.wait(
+      idsByCollection.entries.map((e) async {
         try {
-          final snap = await db.collection(parts[0]).doc(parts[1]).get();
-          return MapEntry(path, snap.data()?['title'] as String? ?? 'Gig');
-        } catch (e) {
-          debugPrint('[RatingService] gig title lookup failed for $path: $e');
-          return MapEntry(path, 'Gig');
+          final docs = await BatchReads.byId(db.collection(e.key), e.value);
+          for (final d in docs.values) {
+            titles['${e.key}/${d.id}'] = d.data()?['title'] as String? ?? 'Gig';
+          }
+        } catch (err) {
+          debugPrint('[RatingService] gig title lookup failed for ${e.key}: $err');
         }
       }),
     );
-    return Map.fromEntries(entries);
+    return {for (final path in paths) path: titles[path] ?? 'Gig'};
   }
 }

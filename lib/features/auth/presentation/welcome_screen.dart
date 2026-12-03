@@ -854,7 +854,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (_precached) return;
     _precached = true;
     for (final name in _kAllTiles) {
-      precacheImage(AssetImage('assets/welcome/tile_$name.png'), context);
+      precacheImage(AssetImage('assets/welcome/tile_$name.webp'), context);
     }
   }
 
@@ -1460,7 +1460,7 @@ class _MarqueeTile extends StatelessWidget {
           ),
         ],
       ),
-      child: Image.asset('assets/welcome/tile_$name.png', width: 88),
+      child: Image.asset('assets/welcome/tile_$name.webp', width: 88),
     );
   }
 }

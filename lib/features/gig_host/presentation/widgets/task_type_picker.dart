@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/services/content_filter_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 /// [TaskTypeField] value for "Other": the host types a task type that isn't
 /// in the GSIN Library. The gig then saves `customTaskType` (that text) and
@@ -35,10 +36,26 @@ Future<List<GsinTaskTypeOption>> loadGsinTaskTypes() async {
   try {
     final db = FirebaseFirestore.instance;
     final res = await Future.wait([
-      db.collection('gsin_categories').get(),
-      db.collection('gsin_subcategories').get(),
-      db.collection('gsin_task_types').get(),
-      db.collection('skills').get(),
+      CachedReads.query(
+          db.collection('gsin_categories'),
+          key: 'gsin_categories',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+      CachedReads.query(
+          db.collection('gsin_subcategories'),
+          key: 'gsin_subcategories',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+      CachedReads.query(
+          db.collection('gsin_task_types'),
+          key: 'gsin_task_types',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+      CachedReads.query(
+          db.collection('skills'),
+          key: 'skills',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
     ]);
     // Skill links: task type skillIds (many-to-many) + legacy skills/{id}.taskTypeId.
     final skillName = <String, String>{};

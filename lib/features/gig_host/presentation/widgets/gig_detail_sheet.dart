@@ -51,6 +51,7 @@ import '../../../gig_shared/user_profile_screen.dart';
 import '../../../tutorial/widgets/tutorial_anchor.dart';
 import '../../../../core/services/gig_location_privacy.dart';
 import '../../../gig_shared/location_request_widgets.dart';
+import '../../../../core/services/batch_reads.dart';
 
 String _generatePaymentCode() {
   final r = Random();
@@ -5692,26 +5693,30 @@ class _MultiWorkerTrackingMapState extends State<_MultiWorkerTrackingMap> {
     _ensureWorkerIcons();
   }
 
-  void _ensureWorkerIcons() {
-    for (final w in widget.workers) {
-      if (_icons.containsKey(w.workerId) ||
-          _loadingWorkerIds.contains(w.workerId)) {
-        continue;
-      }
-      _loadWorkerIcon(w);
+  // Photo URLs for every worker still missing an icon come from one query
+  // (per 30 workers) instead of one per worker.
+  Future<void> _ensureWorkerIcons() async {
+    final todo = [
+      for (final w in widget.workers)
+        if (!_icons.containsKey(w.workerId) &&
+            !_loadingWorkerIds.contains(w.workerId))
+          w,
+    ];
+    if (todo.isEmpty) return;
+    _loadingWorkerIds.addAll(todo.map((w) => w.workerId));
+    Map<String, DocumentSnapshot<Map<String, dynamic>>> users = const {};
+    try {
+      users = await BatchReads.byId(
+        FirebaseFirestore.instance.collection('users'),
+        todo.map((w) => w.workerId),
+      );
+    } catch (_) {}
+    for (final w in todo) {
+      _loadWorkerIcon(w, users[w.workerId]?.data()?['photoUrl'] as String?);
     }
   }
 
-  Future<void> _loadWorkerIcon(WorkerSlotModel w) async {
-    _loadingWorkerIds.add(w.workerId);
-    String? photoUrl;
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(w.workerId)
-          .get();
-      photoUrl = snap.data()?['photoUrl'] as String?;
-    } catch (_) {}
+  Future<void> _loadWorkerIcon(WorkerSlotModel w, String? photoUrl) async {
     final photo = await _fetchWorkerPhotoImage(photoUrl);
     _loadingWorkerIds.remove(w.workerId);
     if (!mounted) return;

@@ -46,6 +46,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import '../../../../core/services/gig_location_privacy.dart';
 import '../../../gig_shared/location_request_widgets.dart';
+import '../../../../core/widgets/lazy_section.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Data models
@@ -2155,7 +2157,11 @@ class _GigMapSectionState extends State<GigMapSection> {
   // ── Fetch full skill list from Firestore /skills (used by Specific Skill filter)
   Future<void> _fetchAllSkills() async {
     try {
-      final snap = await FirebaseFirestore.instance.collection('skills').get();
+      final snap = await CachedReads.query(
+        FirebaseFirestore.instance.collection('skills'),
+        key: 'skills',
+        maxAge: CachedReads.referenceMaxAge,
+      );
       final names =
           snap.docs
               .where((d) => d.id != '_counter')
@@ -5439,7 +5445,15 @@ class _GigMapSectionState extends State<GigMapSection> {
         if (_showsList)
           KeyedSubtree(
             key: const ValueKey('list-mode'),
-            child: _buildListMode(context),
+            // Under the map ("Both") the list is below the first screen:
+            // built once scrolled near (core/widgets/lazy_section.dart).
+            // In "List" view it's the first thing on screen, so build now.
+            child: _viewMode == _GigViewMode.both
+                ? LazySection(
+                    placeholderHeight: 480,
+                    builder: (context) => _buildListMode(context),
+                  )
+                : _buildListMode(context),
           ),
       ],
     );

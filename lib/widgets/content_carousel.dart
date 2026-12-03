@@ -17,6 +17,7 @@ import '../core/theme/app_colors.dart';
 import '../core/utils/app_orientation.dart';
 import '../features/auth/presentation/welcome_screen.dart'
     show welcomeRouteObserver;
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 // ─────────────────────────────────────────────
 //  Content Carousel — Home, Gig Worker and Gig Host (slides from giggre-admin)
@@ -230,7 +231,7 @@ class ContentCarouselState extends State<ContentCarousel> with RouteAware {
 
   // Pull-to-refresh: new slides without remounting, so a playing video and
   // the current position carry on
-  Future<void> refreshSlides() => _fetchSlides();
+  Future<void> refreshSlides({bool force = false}) => _fetchSlides(force: force);
 
   // Only the slides meant for this user's country. Until a location is
   // detected, a stored PHP currency still means the Philippines (USD is
@@ -325,7 +326,9 @@ class ContentCarouselState extends State<ContentCarousel> with RouteAware {
         });
   }
 
-  Future<void> _fetchSlides() async {
+  // Cached on the phone for CachedReads.carouselMaxAge; Home's pull to
+  // refresh ([force]) always asks the server.
+  Future<void> _fetchSlides({bool force = false}) async {
     // Before any slide can play, so a first play is never mistaken
     await _playedVideos.load();
     // Before the slides show, so the carousel opens on the right one
@@ -336,7 +339,12 @@ class ContentCarouselState extends State<ContentCarousel> with RouteAware {
           .doc(widget.section);
 
       // The admin can hide the whole carousel (CMS "Shown in app" switch)
-      final sectionSnap = await section.get();
+      final sectionSnap = await CachedReads.doc(
+        section,
+        key: 'app_content/${widget.section}',
+        maxAge: CachedReads.carouselMaxAge,
+        force: force,
+      );
       if (sectionSnap.data()?['hidden'] == true) {
         if (mounted) {
           setState(() {
@@ -347,7 +355,12 @@ class ContentCarouselState extends State<ContentCarousel> with RouteAware {
         return;
       }
 
-      final snapshot = await section.collection('items').get();
+      final snapshot = await CachedReads.query(
+        section.collection('items'),
+        key: 'app_content/${widget.section}/items',
+        maxAge: CachedReads.carouselMaxAge,
+        force: force,
+      );
 
       final items =
           snapshot.docs

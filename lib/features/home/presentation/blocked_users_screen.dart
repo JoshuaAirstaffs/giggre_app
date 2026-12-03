@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/skeleton.dart';
 
 import '../../../core/theme/app_colors.dart';
+import 'package:giggre_app/core/services/batch_reads.dart';
 
 /// Settings → Blocked Users — lists everyone the current user has blocked
 /// (their own `users/{uid}.blockedUsers` array) with an Unblock action per
@@ -126,30 +127,28 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                   );
                 }
 
-                return FutureBuilder<List<DocumentSnapshot<Map<String, dynamic>>>>(
-                  future: Future.wait(
-                    blockedIds.map(
-                      (id) => FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(id)
-                          .get(),
-                    ),
+                // One query per 30 blocked people. A deleted account still
+                // gets a row (as "User") so it can be unblocked.
+                return FutureBuilder<Map<String, DocumentSnapshot<Map<String, dynamic>>>>(
+                  future: BatchReads.byId(
+                    FirebaseFirestore.instance.collection('users'),
+                    blockedIds,
                   ),
                   builder: (context, userSnap) {
                     if (userSnap.connectionState != ConnectionState.done) {
                       return const SkeletonList();
                     }
-                    final docs = userSnap.data ?? [];
+                    final docs = userSnap.data ?? const {};
                     return ListView.separated(
                       padding: const EdgeInsets.all(16),
-                      itemCount: docs.length,
+                      itemCount: blockedIds.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, i) {
-                        final doc = docs[i];
-                        final data = doc.data();
+                        final id = blockedIds[i];
+                        final data = docs[id]?.data();
                         final name = data?['name'] as String? ?? 'User';
                         final photoUrl = data?['photoUrl'] as String? ?? '';
-                        final isUnblocking = _unblocking.contains(doc.id);
+                        final isUnblocking = _unblocking.contains(id);
 
                         return Container(
                           padding: const EdgeInsets.symmetric(
@@ -199,7 +198,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                               TextButton(
                                 onPressed: isUnblocking
                                     ? null
-                                    : () => _unblock(doc.id),
+                                    : () => _unblock(id),
                                 child: isUnblocking
                                     ? const SizedBox(
                                         width: 16,

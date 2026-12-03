@@ -326,11 +326,15 @@ class _ChatState extends State<Chat>
       '[Chat] role lookup starting: roomId=${widget.roomId} gigId=$gigId uid=$uid',
     );
     try {
-      for (final col in _liveGigCollections) {
-        final doc = await FirebaseFirestore.instance
-            .collection(col)
-            .doc(gigId)
-            .get();
+      // Look in every gig type at once instead of one after another.
+      final cols = _liveGigCollections.toList();
+      final gigDocs = await Future.wait([
+        for (final col in cols)
+          FirebaseFirestore.instance.collection(col).doc(gigId).get(),
+      ]);
+      for (var i = 0; i < cols.length; i++) {
+        final col = cols[i];
+        final doc = gigDocs[i];
         if (!doc.exists) continue;
 
         final hostId = doc.data()?['hostId'] as String? ?? '';

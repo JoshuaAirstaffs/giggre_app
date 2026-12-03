@@ -46,6 +46,7 @@ import 'widgets/gig_images_picker.dart';
 import 'widgets/skill_picker_sheet.dart';
 import '../../../core/services/gig_location_privacy.dart';
 import '../../../core/utils/host_display_name.dart';
+import 'package:giggre_app/core/services/batch_reads.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Experience level options
@@ -79,19 +80,9 @@ class _WorkerEntry {
 }
 
 // Counts a worker's completed gigs across all gig collections.
-Future<int> _fetchCompletedGigsCount(String workerId) async {
-  final db = FirebaseFirestore.instance;
-  int count = 0;
-  for (final col in ['quick_gigs', 'open_gigs', 'offered_gigs']) {
-    final snap = await db
-        .collection(col)
-        .where('workerId', isEqualTo: workerId)
-        .where('status', isEqualTo: 'completed')
-        .get();
-    count += snap.docs.length;
-  }
-  return count;
-}
+// The 3 gig types are queried at the same time (BatchReads).
+Future<int> _fetchCompletedGigsCount(String workerId) async =>
+    (await BatchReads.completedGigCounts([workerId]))[workerId] ?? 0;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Post Offered Gig Screen
@@ -1652,11 +1643,10 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
       _workerSkillsXP = {};
     });
     try {
-      final docs = await Future.wait(
-        _selectedWorkers.map(
-          (w) =>
-              FirebaseFirestore.instance.collection('users').doc(w.uid).get(),
-        ),
+      // One query per 30 selected workers.
+      final docs = await BatchReads.inOrder(
+        FirebaseFirestore.instance.collection('users'),
+        [for (final w in _selectedWorkers) w.uid],
       );
       if (!mounted) return;
       final perWorkerSkills = docs.map((doc) {
@@ -2355,24 +2345,25 @@ class _WorkerPickerSheetState extends State<_WorkerPickerSheet> {
         return;
       }
 
-      final docs = await Future.wait(
-        ids.map((id) => db.collection('users').doc(id).get()),
-      );
+      // Profiles: one query per 30 workers. Completed counts: 3 queries
+      // per 30 workers (was 1 + 3 queries per worker).
+      final (docs, completedCounts) = await (
+        BatchReads.inOrder(db.collection('users'), ids),
+        BatchReads.completedGigCounts(ids),
+      ).wait;
 
-      final workers = await Future.wait(
-        docs.where((d) => d.exists).map((d) async {
-          final data = d.data() as Map<String, dynamic>;
-          final completed = await _fetchCompletedGigsCount(d.id);
-          return _WorkerEntry(
-            uid: d.id,
-            userId: data['userId'] ?? '',
-            name: data['name'] ?? 'Unknown',
-            email: data['email'] ?? '',
-            summary: RatingSummary.fromUserData(data, RateeRole.worker),
-            completedGigs: completed,
-          );
-        }),
-      );
+      final workers = [
+        for (final d in docs)
+          if (d.data() case final data?)
+            _WorkerEntry(
+              uid: d.id,
+              userId: data['userId'] ?? '',
+              name: data['name'] ?? 'Unknown',
+              email: data['email'] ?? '',
+              summary: RatingSummary.fromUserData(data, RateeRole.worker),
+              completedGigs: completedCounts[d.id] ?? 0,
+            ),
+      ];
 
       if (!mounted) return;
       setState(() {

@@ -9,6 +9,7 @@ import 'package:giggre_app/core/services/referral_link_service.dart';
 import 'package:giggre_app/screens/referrals/referral_tree_screen.dart';
 import 'package:giggre_app/core/providers/current_user_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:giggre_app/core/services/batch_reads.dart';
 
 class MyReferralScreen extends StatefulWidget {
   const MyReferralScreen({super.key});
@@ -745,27 +746,26 @@ class _PeopleReferredTabState extends State<_PeopleReferredTab> {
 
       _lastDoc = snapshot.docs.last;
 
-      final newItems = await Future.wait(
-        snapshot.docs.map((doc) async {
-          final data = doc.data() as Map<String, dynamic>;
+      // Verified badges for the whole page: one query per 30 people
+      // instead of one per referral.
+      Map<String, DocumentSnapshot<Map<String, dynamic>>> users = const {};
+      try {
+        users = await BatchReads.byId(
+          FirebaseFirestore.instance.collection('users'),
+          [for (final doc in snapshot.docs) doc.id],
+        );
+      } catch (_) {}
 
-          String isVerified = 'unverified';
-          try {
-            final userDoc = await FirebaseFirestore.instance
-                .collection('users')
-                .doc(doc.id)
-                .get();
-            isVerified = userDoc.data()?['isVerified'] ?? 'unverified';
-          } catch (_) {}
-
-          return {
-            'name': data['name'] ?? 'Unknown',
-            'email': data['email'] ?? '',
-            'joined_at': data['joined_at'],
-            'isVerified': isVerified,
-          };
-        }),
-      );
+      final newItems = [
+        for (final doc in snapshot.docs)
+          {
+            'name': (doc.data() as Map<String, dynamic>)['name'] ?? 'Unknown',
+            'email': (doc.data() as Map<String, dynamic>)['email'] ?? '',
+            'joined_at': (doc.data() as Map<String, dynamic>)['joined_at'],
+            'isVerified':
+                users[doc.id]?.data()?['isVerified'] ?? 'unverified',
+          },
+      ];
 
       setState(() {
         _referrals.addAll(newItems);

@@ -3,6 +3,7 @@ import 'package:giggre_app/core/theme/app_colors.dart';
 import 'package:giggre_app/core/widgets/update_card.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 class GiggreUpdates extends StatefulWidget {
   const GiggreUpdates({super.key});
@@ -22,11 +23,15 @@ class _GiggreUpdatesState extends State<GiggreUpdates> {
 
   Future<void> _fetchUpdates() async {
     try {
-      final response = await FirebaseFirestore.instance
-          .collection('app_content')
-          .doc('updates')
-          .collection('items')
-          .get();
+      // Same cached copy as the Home screen's list.
+      final response = await CachedReads.query(
+        FirebaseFirestore.instance
+            .collection('app_content')
+            .doc('updates')
+            .collection('items'),
+        key: 'app_content/updates',
+        maxAge: CachedReads.updatesMaxAge,
+      );
 
       // sortNumber 0 = hidden/unpublished in giggre-admin.
       final items = response.docs

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 /// Maps skill names to their GSIN sub-category icon (an Iconify SVG URL).
 ///
@@ -39,9 +40,21 @@ class SkillIconService {
     try {
       final db = FirebaseFirestore.instance;
       final res = await Future.wait([
-        db.collection('skills').get(),
-        db.collection('gsin_task_types').get(),
-        db.collection('gsin_subcategories').get(),
+        CachedReads.query(
+          db.collection('skills'),
+          key: 'skills',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+        CachedReads.query(
+          db.collection('gsin_task_types'),
+          key: 'gsin_task_types',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
+        CachedReads.query(
+          db.collection('gsin_subcategories'),
+          key: 'gsin_subcategories',
+          maxAge: CachedReads.referenceMaxAge,
+        ),
       ]);
       final skills = res[0].docs;
       final taskTypes = res[1].docs;

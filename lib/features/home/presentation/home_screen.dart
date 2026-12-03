@@ -36,6 +36,8 @@ import 'profile_tab.dart';
 import 'widgets/role_illustrations.dart';
 import '../../gig_points/presentation/gig_points_button.dart';
 import '../../gig_points/presentation/gig_points_screen.dart';
+import 'package:giggre_app/core/widgets/lazy_section.dart';
+import 'package:giggre_app/core/services/cached_reads.dart';
 
 // Widest the home column grows; wider screens (tablets) centre it
 const double _kMaxContentWidth = 600;
@@ -133,13 +135,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> _fetchUpdates() async {
+  // Cached on the phone for CachedReads.updatesMaxAge; pull to refresh
+  // ([force]) always asks the server.
+  Future<void> _fetchUpdates({bool force = false}) async {
     try {
-      final response = await FirebaseFirestore.instance
-          .collection('app_content')
-          .doc('updates')
-          .collection('items')
-          .get();
+      final response = await CachedReads.query(
+        FirebaseFirestore.instance
+            .collection('app_content')
+            .doc('updates')
+            .collection('items'),
+        key: 'app_content/updates',
+        maxAge: CachedReads.updatesMaxAge,
+        force: force,
+      );
 
       // sortNumber 0 = hidden/unpublished in giggre-admin.
       // An item missing its date or text (e.g. a half-filled admin draft) is
@@ -467,9 +475,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _refreshAll() async {
     await Future.wait([
       _loadUser(),
-      _fetchUpdates(),
+      _fetchUpdates(force: true),
       if (_carouselKey.currentState case final carousel?)
-        carousel.refreshSlides(),
+        carousel.refreshSlides(force: true),
     ]);
   }
 
@@ -721,69 +729,79 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             // Hidden with nothing to show (none published, or offline on a
             // fresh install): a lone header and See all read as broken.
             if (_updates.isNotEmpty) ...[
-              // 16 + the 12pt See all touch padding = the usual 28 gap
-              const SizedBox(height: 16),
-              EntranceAnimation(
-                delay: const Duration(milliseconds: 240),
-                child: Row(
+              // Below the first screen: built once scrolled near
+              // (core/widgets/lazy_section.dart).
+              LazySection(
+                placeholderHeight: 320,
+                builder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Giggre Updates',
-                      style: TextStyle(
-                        color: onSurface,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                    // 16 + the 12pt See all touch padding = the usual 28 gap
+                    const SizedBox(height: 16),
+                    EntranceAnimation(
+                      delay: const Duration(milliseconds: 240),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Giggre Updates',
+                            style: TextStyle(
+                              color: onSurface,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          // Padded to a 44pt touch area; the text stays flush
+                          // right with the cards below
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => GiggreUpdates()),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 0, 14),
+                              child: Text(
+                                'See all',
+                                style: TextStyle(
+                                  color: _goldText(isDark),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const Spacer(),
-                    // Padded to a 44pt touch area; the text stays flush
-                    // right with the cards below
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => GiggreUpdates()),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 0, 14),
-                        child: Text(
-                          'See all',
-                          style: TextStyle(
-                            color: _goldText(isDark),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                    const SizedBox(height: 2),
+
+                    ..._updates
+                        .take(3)
+                        .toList()
+                        .asMap()
+                        .entries
+                        .map(
+                          (entry) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: EntranceAnimation(
+                              type: EntranceAnimationType.fadeInSlideUp,
+                              delay: Duration(milliseconds: 280 + entry.key * 60),
+                              child: UpdateCard(
+                                title: entry.value['title'] as String,
+                                date: entry.value['dateCreated'] as DateTime,
+                                category:
+                                    entry.value['category'] as String? ?? 'Update',
+                                description: entry.value['body'] as String,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+
+                    const SizedBox(height: 16),
                   ],
                 ),
               ),
-              const SizedBox(height: 2),
-
-              ..._updates
-                  .take(3)
-                  .toList()
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: EntranceAnimation(
-                        type: EntranceAnimationType.fadeInSlideUp,
-                        delay: Duration(milliseconds: 280 + entry.key * 60),
-                        child: UpdateCard(
-                          title: entry.value['title'] as String,
-                          date: entry.value['dateCreated'] as DateTime,
-                          category:
-                              entry.value['category'] as String? ?? 'Update',
-                          description: entry.value['body'] as String,
-                        ),
-                      ),
-                    ),
-                  ),
-
-              const SizedBox(height: 16),
             ] else
               const SizedBox(height: 28),
 

@@ -385,7 +385,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_precached) return;
     _precached = true;
     for (final name in _kAllTiles) {
-      precacheImage(AssetImage('assets/welcome/tile_$name.png'), context);
+      precacheImage(AssetImage('assets/welcome/tile_$name.webp'), context);
     }
   }
 
@@ -571,7 +571,7 @@ class _MarqueeTile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Image.asset(
-          'assets/welcome/tile_$name.png',
+          'assets/welcome/tile_$name.webp',
           width: 98,
           height: 98,
           fit: BoxFit.cover,
