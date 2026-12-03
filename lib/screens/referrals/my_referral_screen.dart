@@ -10,6 +10,7 @@ import 'package:giggre_app/screens/referrals/referral_tree_screen.dart';
 import 'package:giggre_app/core/providers/current_user_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:giggre_app/core/services/batch_reads.dart';
+import '../../features/referrals/referral_code_prompt.dart';
 
 class MyReferralScreen extends StatefulWidget {
   const MyReferralScreen({super.key});
@@ -279,6 +280,11 @@ class _ReferralCodeTabState extends State<_ReferralCodeTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Joined without a code? Add one here (first 7 days).
+          const ReferralCodePrompt(
+            dismissible: false,
+            padding: EdgeInsets.only(bottom: 16),
+          ),
           // ── Progress Card ──
           Container(
             width: double.infinity,

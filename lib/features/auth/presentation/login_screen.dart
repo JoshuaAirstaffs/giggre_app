@@ -17,6 +17,7 @@ import '../../../services/sound_service.dart';
 import '../../../main.dart';
 import 'package:giggre_app/core/services/public_lookup_service.dart';
 import 'social_sign_in_button.dart';
+import '../../../core/utils/profile_complete.dart';
 
 // ── Design tokens (shared accents — identical across light/dark) ───────────
 const _kGold = Color(0xFFF0A830);
@@ -70,9 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final data = userDoc.data();
 
-    final bool needsProfile =
-        !userDoc.exists ||
-        (data?['phone'] == null || (data?['phone'] as String).isEmpty);
+    final bool needsProfile = !userDoc.exists || !isProfileComplete(data);
 
     if (needsProfile) {
       Navigator.pushReplacement(

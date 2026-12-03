@@ -18,6 +18,8 @@ import '../../../services/sound_service.dart';
 import 'dart:math';
 import 'package:giggre_app/core/services/public_lookup_service.dart';
 import 'social_sign_in_button.dart';
+import '../../../core/utils/profile_complete.dart';
+import '../../../core/widgets/entrance_animation.dart';
 
 // ─────────────────────────────────────────────
 //  Country model & data
@@ -350,7 +352,7 @@ class _PhoneFieldState extends State<_PhoneField> {
             autocorrect: false,
             onChanged: _applyInternationalNumber,
             decoration: InputDecoration(
-              hintText: 'Phone number',
+              hintText: 'Phone number (optional)',
               hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
               filled: true,
               fillColor: widget.isDark
@@ -442,6 +444,15 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   bool _agreedToTerms = false;
   bool _confirmedLegalAge = false;
   String _error = '';
+  // Google / Apple sign-up: no form. "Setting up your account…", then
+  // "Your account is set!" with the two consent boxes; ticking both saves the
+  // profile (name/photo from the provider, a code from an invite link) and
+  // goes to Home. Only brand-new accounts ever see this — returning users
+  // log straight in. Phone and a typed referral code are added later
+  // (Profile, and its "Have a referral code?" card). The full form only
+  // shows when the provider gave no name, or the setup failed.
+  bool _autoCreating = false;
+  bool _consentReady = false;
   late final TapGestureRecognizer _termsTap;
   late final TapGestureRecognizer _privacyTap;
 
@@ -469,6 +480,49 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         MaterialPageRoute(builder: (_) => PrivacyPolicy()),
       );
     _nameController.text = widget.user?.displayName ?? widget.pendingDisplayName ?? '';
+    if (_nameController.text.trim().isNotEmpty) {
+      _autoCreating = true;
+      Future.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) setState(() => _consentReady = true);
+      });
+    }
+  }
+
+  // "I changed my mind": no account is created. A pending Google/Apple
+  // sign-in was never completed, so just go back (dispose clears Google's
+  // remembered account). An already-signed-in user without a profile is
+  // signed out and sent to Welcome.
+  Future<void> _cancelSignup() async {
+    if (_isLoading) return;
+    if (widget.pendingCredential != null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
+  }
+
+  // Consent screen: once both boxes are ticked, finish on its own (a beat
+  // later, so the second tick is seen).
+  void _setConsent({bool? legalAge, bool? terms}) {
+    setState(() {
+      if (legalAge != null) _confirmedLegalAge = legalAge;
+      if (terms != null) _agreedToTerms = terms;
+    });
+    if (_confirmedLegalAge && _agreedToTerms) {
+      Future.delayed(const Duration(milliseconds: 400), () {
+        if (mounted && _confirmedLegalAge && _agreedToTerms && !_isLoading) {
+          _saveProfile();
+        }
+      });
+    }
   }
 
   Future<String> _generateReferralCode() async {
@@ -505,8 +559,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     final phone = normalizePhoneDigits(_phoneController.text);
     final referralCode = _referralCodeController.text.trim().toUpperCase();
 
-    if (name.isEmpty || phone.isEmpty) {
-      setState(() => _error = 'Name and phone number are required.');
+    // Phone is optional.
+    if (name.isEmpty) {
+      setState(() => _error = 'Name is required.');
       return;
     }
 
@@ -525,7 +580,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
     // Validated against the selected country, so a number in another
     // country's format (e.g. PH "0917…" with +1 selected) is rejected.
-    final fullPhone = buildFullPhone(_selectedCountry.dialCode, phone);
+    // Optional: left blank → saved as ''.
+    final fullPhone = phone.isEmpty
+        ? ''
+        : buildFullPhone(_selectedCountry.dialCode, phone);
     if (fullPhone == null) {
       setState(
         () => _error =
@@ -537,7 +595,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     }
 
     Map<String, dynamic>? referralData;
-    if (referralCode.isNotEmpty) {
+    if (referralCode.isNotEmpty && _autoCreating) {
+      // From an invite link: apply it if it's valid, never block sign-up.
+      if (referralCode.length == 8) {
+        referralData = await _validateReferralCode(referralCode);
+      }
+    } else if (referralCode.isNotEmpty) {
       if (referralCode.length != 8) {
         setState(() => _error = 'Referral code must be 8 characters (e.g. GX82KL19)');
         return;
@@ -610,9 +673,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           .doc(authUser.uid)
           .get();
       final existingData = existingDoc.data();
-      if (existingDoc.exists &&
-          existingData?['phone'] != null &&
-          (existingData!['phone'] as String).isNotEmpty) {
+      if (existingDoc.exists && isProfileComplete(existingData)) {
         isCompletingRegistration.value = false;
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
@@ -646,6 +707,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         'createdAt'       : Timestamp.now(),
         'termsAccepted'   : true,
         'termsAcceptedAt' : Timestamp.now(),
+        // Where Terms / legal age were agreed: the boxes on the Google/Apple
+        // "Your account is set!" screen, or the sign-up form's boxes.
+        'consentMethod'   : _autoCreating
+            ? '${widget.user != null ? 'google' : widget.pendingProvider}_signup_consent'
+            : 'signup_form',
         'skills'          : [],
         'openGigsUnlocked': false,
         'signInMethod'    : widget.user != null ? 'google' : widget.pendingProvider,
@@ -687,6 +753,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       // (onReferralJoined), so many sign-ups on one referral code at once
       // never contend on the referrer's doc and fail this batch.
       await batch.commit();
+      if (referrerId != null) ReferralLinkService.instance.clear();
 
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
@@ -697,10 +764,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           if (navigatorKey.currentContext != null) {
             ScaffoldMessenger.of(navigatorKey.currentContext!).showSnackBar(
               SnackBar(
-                content: const Row(children: [
-                  Icon(Icons.check_circle_outline, color: Colors.white),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Welcome to Giggre! Your account is ready.')),
+                content: Row(children: [
+                  const Icon(Icons.check_circle_outline, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(referrerName != null
+                      ? "Welcome to Giggre! You joined with $referrerName's referral code."
+                      : 'Welcome to Giggre! Your account is ready.')),
                 ]),
                 backgroundColor: const Color(0xFF1B6CA8),
                 behavior: SnackBarBehavior.floating,
@@ -796,11 +865,229 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     );
   }
 
+  Widget _buildSettingUp(Color bg) => Scaffold(
+        backgroundColor: bg,
+        body: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: _blue),
+              SizedBox(height: 18),
+              Text(
+                'Setting up your account…',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _consentRow({
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required Widget label,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: _isLoading ? null : () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: Checkbox(
+                value: value,
+                activeColor: _blue,
+                onChanged: _isLoading ? null : (v) => onChanged(v ?? false),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: label),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConsentScreen(bool isDark, Color cardColor) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final sub = isDark ? Colors.grey[400] : Colors.grey[700];
+    final firstName = _nameController.text.trim().split(' ').first;
+    final labelStyle = TextStyle(fontSize: 13.5, height: 1.4, color: onSurface);
+    const linkStyle = TextStyle(
+      fontWeight: FontWeight.w700,
+      color: _blue,
+      decoration: TextDecoration.underline,
+    );
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        // Backing out before agreeing creates no account.
+        leading: _isLoading
+            ? null
+            : IconButton(
+                tooltip: 'Cancel',
+                icon: const Icon(Icons.close_rounded, color: _blue),
+                onPressed: _cancelSignup,
+              ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EntranceAnimation(
+                    type: EntranceAnimationType.fadeInSlideUp,
+                    delay: const Duration(milliseconds: 100),
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2E9E6B).withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check_rounded, color: Color(0xFF2E9E6B), size: 42),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  EntranceAnimation(
+                    type: EntranceAnimationType.fadeInSlideUp,
+                    delay: const Duration(milliseconds: 180),
+                    child: Text(
+                      'Your account is set!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: onSurface, fontSize: 24, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  EntranceAnimation(
+                    type: EntranceAnimationType.fadeInSlideUp,
+                    delay: const Duration(milliseconds: 260),
+                    child: Text(
+                      '${firstName.isNotEmpty ? 'Hi $firstName! ' : ''}Just one quick formality before you start. '
+                      'Please check both boxes to continue.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: sub, fontSize: 14, height: 1.45),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  EntranceAnimation(
+                    type: EntranceAnimationType.fadeInSlideUp,
+                    delay: const Duration(milliseconds: 340),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(8, 10, 16, 10),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          _consentRow(
+                            value: _confirmedLegalAge,
+                            onChanged: (v) => _setConsent(legalAge: v),
+                            label: Text(
+                              'I confirm that I am of legal age and legally allowed to work and accept gigs.',
+                              style: labelStyle,
+                            ),
+                          ),
+                          _consentRow(
+                            value: _agreedToTerms,
+                            onChanged: (v) => _setConsent(terms: v),
+                            label: Text.rich(
+                              TextSpan(
+                                style: labelStyle,
+                                children: [
+                                  const TextSpan(text: "I have read and agree to Giggre's "),
+                                  TextSpan(text: 'Terms of Service', style: linkStyle, recognizer: _termsTap),
+                                  const TextSpan(text: ' and '),
+                                  TextSpan(text: 'Privacy Policy', style: linkStyle, recognizer: _privacyTap),
+                                  const TextSpan(text: '.'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 24,
+                    child: _isLoading
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: _blue),
+                              ),
+                              const SizedBox(width: 10),
+                              Text('Taking you in…', style: TextStyle(color: sub, fontSize: 13)),
+                            ],
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  if (!_isLoading)
+                    EntranceAnimation(
+                      type: EntranceAnimationType.fadeInSlideUp,
+                      delay: const Duration(milliseconds: 440),
+                      child: TextButton(
+                        onPressed: _cancelSignup,
+                        child: Text(
+                          "I changed my mind, don't create my account",
+                          style: TextStyle(color: sub, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? const Color(0xFF1E1E2E) : Colors.white;
+
+    // Google / Apple sign-up (see _autoCreating). If the setup fails with an
+    // error, the full form below shows with that error so they can retry.
+    if (_autoCreating && _error.isEmpty) {
+      // Cross-fade from "Setting up…" to the consent screen, whose parts
+      // then fade in and rise one after another.
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: _consentReady
+            ? KeyedSubtree(
+                key: const ValueKey('consent'),
+                child: _buildConsentScreen(isDark, cardColor),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('setting-up'),
+                child: _buildSettingUp(bg),
+              ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: bg,
@@ -858,7 +1145,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
                         decoration: _inputDecoration(
-                          hint: 'Full Name',
+                          hint: 'Name',
                           icon: Icons.person_outline,
                           isDark: isDark,
                         ),
@@ -1199,12 +1486,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final phone = normalizePhoneDigits(_phoneController.text);
     final referralCode = _referralCode.text.trim().toUpperCase();
 
+    // Phone is optional; everything else is required.
     if (email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty ||
-        name.isEmpty ||
-        phone.isEmpty) {
-      setState(() => error = 'All fields are required');
+        name.isEmpty) {
+      setState(() => error = 'Please fill in all required fields');
       return;
     }
 
@@ -1228,7 +1515,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     // Validated against the selected country, so a number in another
     // country's format (e.g. PH "0917…" with +1 selected) is rejected.
-    final fullPhone = buildFullPhone(_selectedCountry.dialCode, phone);
+    // Optional: left blank → saved as ''.
+    final fullPhone = phone.isEmpty
+        ? ''
+        : buildFullPhone(_selectedCountry.dialCode, phone);
     if (fullPhone == null) {
       setState(
         () => error =
@@ -1527,7 +1817,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 10),
                       _field(
                         controller: _nameController,
-                        hint: 'Full Name',
+                        hint: 'Name',
                         icon: Icons.person_outline,
                         capitalization: TextCapitalization.words,
                         isDark: isDark,

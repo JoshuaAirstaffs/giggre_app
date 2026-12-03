@@ -44,6 +44,7 @@ import '../../gig_host/presentation/widgets/ratings_given_sheet.dart';
 import '../../gig_host/presentation/host_gigs_screen.dart';
 import '../../tutorial_demo/demo_hub_screen.dart';
 import '../../tutorial_videos/video_tutorials_screen.dart';
+import '../../referrals/referral_code_prompt.dart';
 
 const _kProfileStatsModeKey = 'profile_stats_mode';
 
@@ -960,6 +961,10 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // ── Referral code (first 7 days, joined without one) ─────────
+              // Hidden (no space taken) once used, dismissed or past 7 days.
+              const ReferralCodePrompt(padding: EdgeInsets.only(bottom: 16)),
 
               // ── Role Stats Toggle ─────────────────────────────────────────
               EntranceAnimation(

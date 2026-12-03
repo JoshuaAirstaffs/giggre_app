@@ -24,6 +24,7 @@ import 'package:giggre_app/features/tutorial_videos/tutorial_videos_service.dart
 import '../../../services/sound_service.dart';
 import 'package:giggre_app/core/services/public_lookup_service.dart';
 import 'social_sign_in_button.dart';
+import '../../../core/utils/profile_complete.dart';
 
 // Lets _MarqueeRow pause its ticker while a screen (e.g. Terms/Privacy) covers
 // this one, and resume when the user comes back.
@@ -158,9 +159,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
     final data = userDoc.data();
 
-    final bool needsProfile =
-        !userDoc.exists ||
-        (data?['phone'] == null || (data?['phone'] as String).isEmpty);
+    final bool needsProfile = !userDoc.exists || !isProfileComplete(data);
 
     if (needsProfile) {
       Navigator.pushReplacement(
@@ -598,12 +597,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final phone = normalizePhoneDigits(_signupPhoneController.text);
     final referralCode = _signupReferralController.text.trim().toUpperCase();
 
+    // Phone is optional; everything else is required.
     if (email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty ||
-        name.isEmpty ||
-        phone.isEmpty) {
-      setState(() => _signupError = 'All fields are required');
+        name.isEmpty) {
+      setState(() => _signupError = 'Please fill in all required fields');
       return;
     }
 
@@ -637,7 +636,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
     // Validated against the selected country, so a number in another
     // country's format (e.g. PH "0917…" with +1 selected) is rejected.
-    final fullPhone = buildFullPhone(_selectedCountry.dialCode, phone);
+    // Optional: left blank → saved as ''.
+    final fullPhone = phone.isEmpty
+        ? ''
+        : buildFullPhone(_selectedCountry.dialCode, phone);
     if (fullPhone == null) {
       setState(
         () => _signupError =
@@ -1844,7 +1846,7 @@ class _SignupPanel extends StatelessWidget {
           _AuthField(
             tokens: tokens,
             controller: nameController,
-            hintText: 'Full Name',
+            hintText: 'Name',
             icon: Icons.person_outline,
           ),
           const SizedBox(height: 12),
@@ -2357,7 +2359,7 @@ class _SignupPhoneRowState extends State<_SignupPhoneRow> {
               style: TextStyle(fontSize: 14, color: tokens.textPrimary),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Phone number',
+                hintText: 'Phone number (optional)',
                 hintStyle: TextStyle(color: tokens.textMuted, fontSize: 14),
                 filled: true,
                 fillColor: tokens.insetBg,

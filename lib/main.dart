@@ -33,6 +33,7 @@ import 'features/live_support/live_support_bubble.dart'; // TEMP: live support
 import 'services/delete_acc_service.dart';
 import 'firebase_options_dev.dart' as dev;
 import 'firebase_options_prod.dart' as prod;
+import 'core/utils/profile_complete.dart';
 
 const String flavor = String.fromEnvironment('FLAVOR', defaultValue: 'dev');
 
@@ -179,8 +180,7 @@ class _AuthGateState extends State<AuthGate> {
 
   bool _looksIncomplete(DocumentSnapshot<Map<String, dynamic>> doc) {
     if (!doc.exists) return true;
-    final phone = doc.data()?['phone'] as String?;
-    return phone == null || phone.isEmpty;
+    return !isProfileComplete(doc.data());
   }
 
   // Returns true (and has already updated state) if this account's profile
@@ -195,8 +195,11 @@ class _AuthGateState extends State<AuthGate> {
   // that write genuinely failed — there's no in-progress signup to resume,
   // so sign out and send them back to Welcome instead of re-prompting for
   // data they already entered once.
-  Future<bool> _handleIncompleteProfile(User user, String? phone) async {
-    if (phone != null && phone.isNotEmpty) return false;
+  Future<bool> _handleIncompleteProfile(
+    User user,
+    Map<String, dynamic>? data,
+  ) async {
+    if (isProfileComplete(data)) return false;
 
     // Google and Apple both use the deferred-credential sign-up that can be
     // interrupted before the profile write — resume it, don't sign out.
@@ -293,7 +296,7 @@ class _AuthGateState extends State<AuthGate> {
           return;
         }
 
-        if (await _handleIncompleteProfile(user, data['phone'] as String?)) {
+        if (await _handleIncompleteProfile(user, data)) {
           return;
         }
         if (!mounted) return;
