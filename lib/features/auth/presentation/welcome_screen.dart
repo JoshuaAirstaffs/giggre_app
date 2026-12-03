@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -1135,15 +1136,28 @@ class _WelcomeContent extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             child: Column(
                               children: [
+                                // Hosts' needs, then workers' wants; line 2
+                                // changes 1.2 s after line 1.
                                 _SloganLine(
-                                  lead: 'Need Help? ',
+                                  leads: const [
+                                    'Need Help?',
+                                    'Need a Plumber?',
+                                    'Need a Cleaner?',
+                                    'Need a Hand?',
+                                  ],
                                   alignment: Alignment.centerLeft,
                                   tokens: tokens,
                                 ),
                                 _SloganLine(
-                                  lead: 'Want Cash? ',
+                                  leads: const [
+                                    'Want Cash?',
+                                    'Want Extra Cash?',
+                                    'Free Today?',
+                                    'Want Quick Gigs?',
+                                  ],
                                   alignment: Alignment.centerRight,
                                   tokens: tokens,
+                                  startDelay: const Duration(milliseconds: 1200),
                                 ),
                               ],
                             ),
@@ -1244,22 +1258,119 @@ class _WelcomeContent extends StatelessWidget {
   }
 }
 
-class _SloganLine extends StatelessWidget {
-  final String lead;
+/// One slogan line whose question rotates ("Need Help?" → "Need a Plumber?"
+/// …) while the orange "Giggre it!" stays put. Each question holds for
+/// [_hold], then slides up and the next slides in. [startDelay] staggers the
+/// second line so the two never change at the same moment. With Reduce
+/// Motion on, it just shows the first question.
+class _SloganLine extends StatefulWidget {
+  final List<String> leads;
   final Alignment alignment;
   final ProfileTabTokens tokens;
+  final Duration startDelay;
   const _SloganLine({
-    required this.lead,
+    required this.leads,
     required this.alignment,
     required this.tokens,
+    this.startDelay = Duration.zero,
   });
+
+  @override
+  State<_SloganLine> createState() => _SloganLineState();
+}
+
+class _SloganLineState extends State<_SloganLine> {
+  static const _hold = Duration(milliseconds: 2400);
+  int _index = 0;
+  Timer? _start;
+  Timer? _ticker;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion || widget.leads.length < 2) {
+      _stop();
+      _index = 0;
+      return;
+    }
+    if (_start != null || _ticker != null) return;
+    _start = Timer(_hold + widget.startDelay, () {
+      _start = null;
+      if (!mounted) return;
+      _advance();
+      _ticker = Timer.periodic(_hold, (_) => _advance());
+    });
+  }
+
+  void _advance() {
+    if (!mounted) return;
+    setState(() => _index = (_index + 1) % widget.leads.length);
+  }
+
+  void _stop() {
+    _start?.cancel();
+    _ticker?.cancel();
+    _start = null;
+    _ticker = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     // A small fixed stagger around the center (not edge-pinned), so the two
     // lines stay close together on wide screens like foldables.
     const stagger = 36.0;
-    final toLeft = alignment == Alignment.centerLeft;
+    final toLeft = widget.alignment == Alignment.centerLeft;
+    final leadStyle = TextStyle(
+      fontSize: 20,
+      height: 1.25,
+      fontWeight: FontWeight.w500,
+      color: widget.tokens.textPrimary,
+    );
+    final rotator = ClipRect(
+      child: Stack(
+        alignment: Alignment.centerRight,
+        children: [
+          // Invisible copies size the slot to the longest question, so
+          // "Giggre it!" never shifts as the words change.
+          for (final lead in widget.leads)
+            ExcludeSemantics(
+              child: Opacity(opacity: 0, child: Text(lead, style: leadStyle)),
+            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 380),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.centerRight,
+              children: [...previous, ?current],
+            ),
+            transitionBuilder: (child, animation) {
+              final incoming = child.key == ValueKey(_index);
+              final slide = Tween<Offset>(
+                begin: incoming ? const Offset(0, 1) : const Offset(0, -1),
+                end: Offset.zero,
+              ).animate(animation);
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(position: slide, child: child),
+              );
+            },
+            child: Text(
+              widget.leads[_index],
+              key: ValueKey(_index),
+              style: leadStyle,
+            ),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: EdgeInsets.only(
         left: toLeft ? 0 : stagger,
@@ -1267,23 +1378,20 @@ class _SloganLine extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text.rich(
-          TextSpan(
-            style: const TextStyle(fontSize: 20, height: 1.25),
-            children: [
-              TextSpan(
-                text: lead,
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textPrimary,
-                ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            rotator,
+            const Text(
+              ' Giggre it!',
+              style: TextStyle(
+                fontSize: 20,
+                height: 1.25,
+                fontWeight: FontWeight.w900,
+                color: _kGold,
               ),
-              const TextSpan(
-                text: 'Giggre it!',
-                style: TextStyle(fontWeight: FontWeight.w900, color: _kGold),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
