@@ -607,6 +607,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       return;
     }
 
+    if (name.length < 2) {
+      setState(() => _signupError = 'Name must be at least 2 characters.');
+      return;
+    }
+
     if (!_confirmedLegalAge) {
       setState(
         () => _signupError =
