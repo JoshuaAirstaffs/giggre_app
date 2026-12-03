@@ -1213,6 +1213,27 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ─── Website contact form (giggre-website ContactForm.tsx) ──────
+    // Visitors don't need to be signed in, so create is open — but only
+    // with exactly the form's fields, sane lengths, a known topic and the
+    // server's own timestamp. Only admins read them.
+    match /contact_messages/{messageId} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['name', 'email', 'topic', 'message', 'submittedAt', 'source']) &&
+        request.resource.data.keys().hasAll(['name', 'email', 'topic', 'message', 'submittedAt', 'source']) &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 200 &&
+        request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        request.resource.data.topic in ['General question', 'Bug report', 'Partnership', 'Press', 'Other'] &&
+        request.resource.data.message is string &&
+        request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 2000 &&
+        request.resource.data.submittedAt == request.time &&
+        request.resource.data.source == 'web';
+      allow read, update, delete: if isAdmin();
+    }
+
     // ─── Ratings ───────────────────────────────────────────────
     // Append-only, one doc per (gig, rater, ratee). The doc id is bound to
     // those three below, so a duplicate submission is rejected here rather
