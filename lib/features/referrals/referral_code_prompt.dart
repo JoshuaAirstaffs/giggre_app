@@ -120,9 +120,41 @@ class _ReferralCodePromptState extends State<ReferralCodePrompt> {
     super.dispose();
   }
 
+  // Shows up after its data loads, so instead of popping in (and pushing
+  // the page down at once) it opens its space smoothly, then fades in and
+  // rises; applying or dismissing closes it the same way.
   @override
   Widget build(BuildContext context) {
-    if (!_visible) return const SizedBox.shrink();
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 400),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.12),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: _visible
+            ? KeyedSubtree(key: const ValueKey('card'), child: _buildCard(context))
+            : const SizedBox(key: ValueKey('none'), width: double.infinity),
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
