@@ -16,6 +16,7 @@ import 'package:giggre_app/features/group_chat/group_chat_screen.dart';
 import 'package:giggre_app/screens/chat/chat.dart';
 import '../services/currency_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/app_version_reporter.dart';
 import 'package:giggre_app/core/theme/app_colors.dart';
 
 class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
@@ -703,6 +704,8 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
     _listenToIncomingCall(uid);
     if (uid != null) {
       _pushService.registerForUser(uid);
+      // Which app version this user is on (shown in giggre-admin → Users).
+      unawaited(AppVersionReporter.report(uid));
     }
   }
 

@@ -251,6 +251,7 @@ class ActiveGigProgressCard extends StatelessWidget {
   final VoidCallback onStartGig;
   final bool showGigComplete;
   final VoidCallback onGigComplete;
+  final String gigCompleteLabel;
   final ActiveGigAccent accent;
   final List<String> stepLabels;
 
@@ -269,6 +270,7 @@ class ActiveGigProgressCard extends StatelessWidget {
     required this.onStartGig,
     required this.showGigComplete,
     required this.onGigComplete,
+    this.gigCompleteLabel = 'Gig Complete',
     required this.accent,
     this.stepLabels = kStepLabels,
   });
@@ -470,9 +472,9 @@ class ActiveGigProgressCard extends StatelessWidget {
                         Icons.check_circle_outline_rounded,
                         size: 20,
                       ),
-                      label: const Text(
-                        'Gig Complete',
-                        style: TextStyle(
+                      label: Text(
+                        gigCompleteLabel,
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),

@@ -3714,8 +3714,10 @@ class _GigMapSectionState extends State<GigMapSection> {
     return 0.0002; // ≈ 22 m — always cluster gigs this close together
   }
 
+  // Map pins (and their area circles) skip taken gigs; the list still shows
+  // them, sorted to the bottom.
   List<_GigCluster> _buildClusters() {
-    final all = _allGigs;
+    final all = _allGigs.where((g) => !g.isTaken);
     final gridSize = _gridSize(_zoom);
 
     final Map<String, List<GigMarkerData>> grid = {};
