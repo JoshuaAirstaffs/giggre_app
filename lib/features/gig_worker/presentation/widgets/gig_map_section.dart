@@ -1642,10 +1642,14 @@ void showFullGigDetailSheet(
                 ),
                 if (gig.gigType == 'open' && !isAppliedPending) ...[
                   const SizedBox(height: 10),
-                  Text(
-                    "You can pass anytime before you're selected",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: kSub, fontSize: 10.5),
+                  // Full width so the centred text sits in the middle.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      "You can withdraw your application anytime before you're selected",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: kSub, fontSize: 10.5),
+                    ),
                   ),
                 ],
               ] else
