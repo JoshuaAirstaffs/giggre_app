@@ -153,10 +153,13 @@ class MockGigApplyScene extends StatelessWidget {
           ),
           if (!applied) ...[
             const SizedBox(height: 10),
-            const Text(
-              "You can pass anytime before you're selected",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: dMuted, fontSize: 10.5),
+            const SizedBox(
+              width: double.infinity,
+              child: Text(
+                "You can withdraw your application anytime before you're selected",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: dMuted, fontSize: 10.5),
+              ),
             ),
           ],
         ],

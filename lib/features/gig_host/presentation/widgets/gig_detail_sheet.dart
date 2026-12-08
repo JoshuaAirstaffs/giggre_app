@@ -18,6 +18,7 @@ import '../../../../core/services/gms_availability.dart';
 import '../../../gig_shared/route_pins.dart';
 import '../../../gig_shared/delivery_payment.dart';
 import '../../../gig_shared/gig_description_block.dart';
+import '../../../gig_shared/pet_care.dart';
 import '../../../../core/widgets/payment_confirm_modal.dart';
 import 'delivery_photos_card.dart';
 import 'package:giggre_app/features/call/call_user_action.dart';
@@ -76,6 +77,19 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
   Map<String, dynamic>? _data;
   /// What the host wrote about the job, shown on every layout of this sheet.
   String get _description => (_data?['description'] as String? ?? '').trim();
+  PetInfo? get _petInfo => PetInfo.fromData(_data);
+
+  Widget _petBlock(bool isDark) => PetInfoSummary(
+        info: _petInfo!,
+        labelStyle: TextStyle(
+          fontSize: 10.5,
+          letterSpacing: 0.8,
+          fontWeight: FontWeight.w700,
+          color: activeGigTextMuted(isDark),
+        ),
+        textColor: activeGigTextSecondary(isDark),
+        mutedColor: activeGigTextMuted(isDark),
+      );
   StreamSubscription? _gigSub;
   // The public gig doc only has a ~1 km location and the area; the host
   // also reads the exact one (core/services/gig_location_privacy.dart) and
@@ -2151,6 +2165,10 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                   const SizedBox(height: 12),
                   GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
                 ],
+                if (_petInfo != null) ...[
+                  const SizedBox(height: 12),
+                  _petBlock(isDark),
+                ],
                 // Worker profile only shown after acceptance — not during dispatch.
                 if (workerId.isNotEmpty && !isSearching) ...[
                   const SizedBox(height: 14),
@@ -2519,6 +2537,10 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
           if (_description.isNotEmpty) ...[
             const SizedBox(height: 14),
             GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
+          ],
+          if (_petInfo != null) ...[
+            const SizedBox(height: 14),
+            _petBlock(isDark),
           ],
           // Photos the host attached when posting
           if (((_data?['images'] as List?) ?? const []).isNotEmpty) ...[
@@ -2991,6 +3013,10 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
           // ── Description ─────────────────────────────────────────
           if (_description.isNotEmpty) ...[
             GigDescriptionBlock(text: _description, accent: kHostAccent.onWhiteText),
+            const SizedBox(height: 16),
+          ],
+          if (_petInfo != null) ...[
+            _petBlock(isDark),
             const SizedBox(height: 16),
           ],
 

@@ -32,6 +32,7 @@ import '../../../core/utils/gig_area.dart';
 import '../../gig_shared/dropoff_point_field.dart';
 import '../../gig_shared/delivery_price_suggestion.dart';
 import '../../gig_shared/delivery_payment.dart';
+import '../../gig_shared/pet_care.dart';
 import '../../tutorial/controller/tutorial_controller.dart';
 import '../../tutorial/flows/open_gig_flow.dart';
 import '../../tutorial/widgets/tutorial_anchor.dart';
@@ -110,6 +111,34 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   bool _dropoffError = false;
 
   bool get _isRouteGig => RouteGigRules.instance.isRouteSkill(_selectedSkill);
+
+  // Pet care (gig_shared/pet_care.dart).
+
+  bool get _isPetGig =>
+
+      PetCareRules.instance.isPetSkill(_selectedSkill) ||
+
+      PetCareRules.instance.isPetTaskType(_taskTypeId);
+
+  PetInfo _pet = const PetInfo();
+
+  bool _petTouched = false; // host changed the pet section
+
+  bool _petError = false;
+
+  final _petNotesCtrl = TextEditingController();
+
+  // Until the host touches it, the pet type follows the skill (Dog Walking → Dog).
+
+  PetInfo get _petEffective {
+
+    if (_petTouched || _pet.types.isNotEmpty) return _pet;
+
+    final t = PetCareRules.instance.defaultTypeFor(skill: _selectedSkill, taskTypeId: _taskTypeId);
+
+    return t == null ? _pet : _pet.copyWith(types: {t});
+
+  }
   // GSIN task type (admin catalog) — gives the gig its GSINS/GSKU codes.
   String? _taskTypeId;
   // Typed under "Other" (task type not in the GSIN Library).
@@ -221,6 +250,12 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
     _payer = pay.payer;
     _receiverNameCtrl.text = pay.receiverName;
     _receiverPhoneCtrl.text = pay.receiverPhone;
+    final pet = PetInfo.fromData(d);
+    if (pet != null) {
+      _pet = pet;
+      _petTouched = true;
+      _petNotesCtrl.text = pet.notes;
+    }
   }
 
   static String _fmtNum(num n) =>
@@ -230,6 +265,9 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   void initState() {
     super.initState();
     RouteGigRules.instance.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+    PetCareRules.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
     _fetchGpsLocation();
@@ -277,6 +315,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   void dispose() {
     _receiverNameCtrl.dispose();
     _receiverPhoneCtrl.dispose();
+    _petNotesCtrl.dispose();
     _imagesCtrl.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
@@ -505,6 +544,26 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
     return routeDistanceKm(GeoPoint(p.latitude, p.longitude), _dropoff!);
   }
 
+  Widget _buildPetSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 20),
+      _SectionLabel('About the pet(s)'),
+      const SizedBox(height: 12),
+      PetInfoField(
+        accent: kBlue,
+        info: _petEffective,
+        onChanged: (v) => setState(() {
+          _pet = v;
+          _petTouched = true;
+          _petError = false;
+        }),
+        notesController: _petNotesCtrl,
+        showError: _petError,
+      ),
+    ],
+  );
+
   Widget _buildDropoffSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -606,6 +665,11 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
         _receiverNameCtrl.text.trim().isEmpty) {
       setState(() => _receiverNameError = true);
       _showSnack("Add the name of the person receiving the delivery.", isError: true);
+      return;
+    }
+    if (_isPetGig && !_petEffective.isComplete) {
+      setState(() => _petError = true);
+      _showSnack('Pick the pet type, so workers know what to expect.', isError: true);
       return;
     }
 
@@ -753,6 +817,12 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
               receiverName: _receiverNameCtrl.text,
               receiverPhone: _receiverPhoneCtrl.text,
             ),
+            ...petInfoFields(
+              isPetGig: _isPetGig,
+              isEdit: true,
+              info: _petEffective,
+              notes: _petNotesCtrl.text,
+            ),
           },
         );
         if (!mounted) return;
@@ -800,6 +870,12 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
           payer: _payer,
           receiverName: _receiverNameCtrl.text,
           receiverPhone: _receiverPhoneCtrl.text,
+        ),
+        ...petInfoFields(
+          isPetGig: _isPetGig,
+          isEdit: false,
+          info: _petEffective,
+          notes: _petNotesCtrl.text,
         ),
         if (_taskTypeId != null && _taskTypeId != kOtherTaskTypeId)
           'taskTypeId': _taskTypeId,
@@ -1273,6 +1349,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                   child: _buildLocationSection(),
                 ),
                 if (_isRouteGig) _buildDropoffSection(),
+                if (_isPetGig) _buildPetSection(),
                 const SizedBox(height: 36),
 
                 // ── Post Button ───────────────────────────────────

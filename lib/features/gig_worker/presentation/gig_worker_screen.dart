@@ -35,6 +35,7 @@ import 'widgets/pending_cancellation_card.dart';
 import '../../../widgets/active_gig_bar.dart';
 import '../../../widgets/content_carousel.dart';
 import '../../../core/services/gig_location_privacy.dart';
+import '../../gig_shared/pet_care.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Main screen
@@ -464,6 +465,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               position: LatLng(geo.latitude, geo.longitude),
               dropoffPosition: dropoffLatLngOf(data),
               dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+              petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
               assignedWorkerId: uid,
@@ -507,6 +509,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               position: LatLng(geo.latitude, geo.longitude),
               dropoffPosition: dropoffLatLngOf(data),
               dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+              petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
               assignedWorkerId: uid,
@@ -549,6 +552,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               position: LatLng(geo.latitude, geo.longitude),
               dropoffPosition: dropoffLatLngOf(data),
               dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+              petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
               assignedWorkerId: uid,
@@ -609,6 +613,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               position: LatLng(geo.latitude, geo.longitude),
               dropoffPosition: dropoffLatLngOf(gigData),
               dropoffAddress: GigDropoff.fromData(gigData)?.address ?? '',
+              petInfo: PetInfo.fromData(gigData),
               routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
               assignedWorkerId: uid,
@@ -679,6 +684,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                 position: LatLng(geo.latitude, geo.longitude),
                 dropoffPosition: dropoffLatLngOf(data),
                 dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+                petInfo: PetInfo.fromData(data),
                 routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
                 dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
                 assignedWorkerId: uid,
@@ -752,6 +758,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                   position: LatLng(geo.latitude, geo.longitude),
                   dropoffPosition: dropoffLatLngOf(gigData),
                   dropoffAddress: GigDropoff.fromData(gigData)?.address ?? '',
+                  petInfo: PetInfo.fromData(gigData),
                   routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
                   dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
                   assignedWorkerId: uid,
@@ -825,6 +832,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                   position: LatLng(geo.latitude, geo.longitude),
                   dropoffPosition: dropoffLatLngOf(data),
                   dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+                  petInfo: PetInfo.fromData(data),
                   routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
                   dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
                   assignedWorkerId: uid,
@@ -909,6 +917,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
         position: LatLng(geo.latitude, geo.longitude),
         dropoffPosition: dropoffLatLngOf(gigData),
         dropoffAddress: GigDropoff.fromData(gigData)?.address ?? '',
+        petInfo: PetInfo.fromData(gigData),
         routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
         dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
         assignedWorkerId: FirebaseAuth.instance.currentUser?.uid,
@@ -1171,6 +1180,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
             position: LatLng(geo.latitude, geo.longitude),
             dropoffPosition: dropoffLatLngOf(data),
             dropoffAddress: GigDropoff.fromData(data)?.address ?? '',
+            petInfo: PetInfo.fromData(data),
             routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
             dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
             assignedWorkerId: uid,
@@ -1237,6 +1247,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                 position: LatLng(geo.latitude, geo.longitude),
                 dropoffPosition: dropoffLatLngOf(gigData),
                 dropoffAddress: GigDropoff.fromData(gigData)?.address ?? '',
+                petInfo: PetInfo.fromData(gigData),
                 routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
                 dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
                 assignedWorkerId: uid,

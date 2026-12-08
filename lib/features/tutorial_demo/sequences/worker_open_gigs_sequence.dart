@@ -55,7 +55,7 @@ final workerOpenGigsSequence = DemoSequence(
         mockOpenGigElectrician.title,
         mockOpenGigElectrician.description,
         'Missing skill: ${mockOpenGigElectrician.requiredSkill}',
-        "You can pass anytime before you're selected",
+        "You can withdraw your application anytime before you're selected",
       ]),
       builder: (_) => const MockGigApplyScene(
         gig: mockOpenGigElectrician,
@@ -83,7 +83,7 @@ final workerOpenGigsSequence = DemoSequence(
       duration: readingDurationFor([
         mockOpenGigElectrician.title,
         mockOpenGigElectrician.description,
-        "You have this skill (Verified) You can pass anytime before you're selected",
+        "You have this skill (Verified) You can withdraw your application anytime before you're selected",
       ]),
       builder: (_) => const MockGigApplyScene(
         gig: mockOpenGigElectrician,
