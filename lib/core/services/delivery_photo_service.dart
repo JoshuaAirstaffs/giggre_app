@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 //
 // On a pick-up → drop-off gig the worker must photograph the item twice:
 // at the pick-up (taken when they tap Start Gig) and at the drop-off (taken
-// when they tap Gig Complete). The status changes right away; the photo
+// when they tap Delivered). The status changes right away; the photo
 // uploads in the background so a weak signal never holds the worker up.
 //
 // Fields on the worker's progress doc (the gig doc, or its workers/{uid}
@@ -51,10 +52,30 @@ class DeliveryPhotoService {
   /// the spot. Shrunk to ~1280 px / JPEG 60 (about 150–250 KB), which keeps
   /// uploads fast on mobile data and storage cheap.
   ///
-  /// Debug builds fall back to the gallery when there's no camera (the iOS
-  /// Simulator), so the flow can still be tested there.
+  /// Debug builds fall back to the gallery when there's no camera, so the
+  /// flow can still be tested. On the iOS Simulator the picker doesn't throw:
+  /// it shows its own "Camera not available" alert and returns null, so a
+  /// debug build there goes straight to the gallery.
+  static Future<bool> _isIosSimulator() async {
+    if (!Platform.isIOS) return false;
+    try {
+      return !(await DeviceInfoPlugin().iosInfo).isPhysicalDevice;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<File?> capture() async {
     final picker = ImagePicker();
+    if (kDebugMode && await _isIosSimulator()) {
+      final pick = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 60,
+      );
+      return pick == null ? null : File(pick.path);
+    }
     try {
       final shot = await picker.pickImage(
         source: ImageSource.camera,

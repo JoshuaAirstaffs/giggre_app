@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/content_filter_service.dart';
+import '../../../../core/services/skill_icon_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:giggre_app/core/services/cached_reads.dart';
 
@@ -32,7 +33,9 @@ class GsinTaskTypeOption {
 
 /// Loads the GSIN Library (categories, sub-categories, task types).
 /// Empty list when nothing has been set up yet or it can't be read.
-Future<List<GsinTaskTypeOption>> loadGsinTaskTypes() async {
+/// [force] skips the 6-hour cache (see [TaskTypeField] — a skill with no
+/// task type in the cached copy may just have been linked in the admin).
+Future<List<GsinTaskTypeOption>> loadGsinTaskTypes({bool force = false}) async {
   try {
     final db = FirebaseFirestore.instance;
     final res = await Future.wait([
@@ -40,21 +43,25 @@ Future<List<GsinTaskTypeOption>> loadGsinTaskTypes() async {
           db.collection('gsin_categories'),
           key: 'gsin_categories',
           maxAge: CachedReads.referenceMaxAge,
+          force: force,
         ),
       CachedReads.query(
           db.collection('gsin_subcategories'),
           key: 'gsin_subcategories',
           maxAge: CachedReads.referenceMaxAge,
+          force: force,
         ),
       CachedReads.query(
           db.collection('gsin_task_types'),
           key: 'gsin_task_types',
           maxAge: CachedReads.referenceMaxAge,
+          force: force,
         ),
       CachedReads.query(
           db.collection('skills'),
           key: 'skills',
           maxAge: CachedReads.referenceMaxAge,
+          force: force,
         ),
     ]);
     // Skill links: task type skillIds (many-to-many) + legacy skills/{id}.taskTypeId.
@@ -132,6 +139,8 @@ class TaskTypeField extends StatefulWidget {
 class _TaskTypeFieldState extends State<TaskTypeField> {
   List<GsinTaskTypeOption>? _options;
   String? _autoPicked; // id we picked from the skill (replaced if the skill changes)
+  // Skills we've already re-fetched the library for (once each per screen).
+  final Set<String> _refreshedFor = {};
   late final TextEditingController _customCtrl =
       TextEditingController(text: widget.customValue ?? '');
 
@@ -170,6 +179,18 @@ class _TaskTypeFieldState extends State<TaskTypeField> {
     // Only replace an empty choice or one we auto-picked — never the host's own pick.
     if (widget.value != null && widget.value != _autoPicked) return;
     final matches = opts.where((o) => o.fitsSkill(widget.skill)).toList();
+    // No task type for this skill in the cached library — it may have been
+    // linked in the admin since (the cache lasts 6 h). Check the server once.
+    final skillKey = (widget.skill ?? '').trim().toLowerCase();
+    if (matches.isEmpty && skillKey.isNotEmpty && _refreshedFor.add(skillKey)) {
+      loadGsinTaskTypes(force: true).then((fresh) {
+        if (!mounted || fresh.isEmpty) return;
+        // The cache now holds the fresh library — refresh the skill icons too.
+        SkillIconService.instance.reload();
+        setState(() => _options = fresh);
+        _autoPick();
+      });
+    }
     final next = matches.length == 1 ? matches.first.id : null;
     if (next == widget.value) return;
     if (next == null && _autoPicked == null) return;

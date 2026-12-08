@@ -36,6 +36,11 @@ class SkillIconService {
   /// Loads once per app run; a failed load is retried on the next call.
   Future<void> ensureLoaded() => _loading ??= _load();
 
+  /// Rebuilds the map from the library. Called after the posting screen
+  /// re-fetched it from the server (TaskTypeField), so a skill linked in the
+  /// admin since the 6-hour cache was taken gets its icon right away.
+  Future<void> reload() => _loading = _load();
+
   Future<void> _load() async {
     try {
       final db = FirebaseFirestore.instance;

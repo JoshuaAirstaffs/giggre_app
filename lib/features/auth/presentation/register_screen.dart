@@ -1495,6 +1495,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (name.length < 2) {
+      setState(() => error = 'Name must be at least 2 characters.');
+      return;
+    }
+
     if (!_confirmedLegalAge) {
       setState(() => error = 'Please confirm that you are of legal age to continue.');
       return;

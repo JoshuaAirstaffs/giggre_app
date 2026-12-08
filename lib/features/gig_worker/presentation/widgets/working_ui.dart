@@ -232,6 +232,9 @@ class _WorkingUIState extends State<WorkingUI> {
   LatLng? _workerLocation;
   StreamSubscription<Position>? _locationSub;
   static const _arrivedThresholdMeters = 40.0;
+  // Delivery gigs: "Delivered" only shows within this distance of the
+  // drop-off (straight line, same as the distance on the map).
+  static const _deliveredThresholdMeters = 20.0;
 
   // Actual road route
   List<LatLng> _routePoints = [];
@@ -248,6 +251,22 @@ class _WorkingUIState extends State<WorkingUI> {
           newAddress: _gig.dropoffAddress,
         )
       : _gig;
+  // Within _deliveredThresholdMeters of the exact drop-off. Without a live
+  // position or the exact drop-off (still ~1 km) it can't be checked, so the
+  // button isn't held back.
+  bool get _nearDropoff {
+    final me = _workerLocation;
+    final drop = _gig.dropoffPosition;
+    if (me == null || drop == null || _approxOnly) return true;
+    return Geolocator.distanceBetween(
+          me.latitude,
+          me.longitude,
+          drop.latitude,
+          drop.longitude,
+        ) <=
+        _deliveredThresholdMeters;
+  }
+
   LatLng? _lastRouteFetch;
   int? _routeEtaSeconds;
   List<_RouteStep> _routeSteps = [];
@@ -549,6 +568,7 @@ class _WorkingUIState extends State<WorkingUI> {
                 _locationWarning = null;
               });
               _checkGeofence(pos);
+              _checkNearAlert(pos);
               // Re-fetch route only while travelling (to the gig, or on a
               // delivery's drop-off leg) and moved >30 m from last fetch
               if (_isTravelling) {
@@ -625,6 +645,45 @@ class _WorkingUIState extends State<WorkingUI> {
         _arrivedSoundPlayer.play(AssetSource('sounds/gig_sound.mp3'));
       }
     }
+  }
+
+  // Delivery gigs: the host gets a push when the worker comes within
+  // _nearAlertMeters of the pick-up (on the way there) or the drop-off (while
+  // delivering). The app stamps nearPickupAt / nearDropoffAt once; the
+  // progress trigger in functions/src/index.ts sends the push when the field
+  // first appears, so a re-stamp after a restart never notifies twice.
+  static const _nearAlertMeters = 40.0;
+  final Set<String> _nearAlertsSent = {};
+
+  void _checkNearAlert(Position pos) {
+    if (!_gig.hasDropoff || _approxOnly) return;
+    final LatLng target;
+    final String field;
+    if (_step == GigStep.navigating) {
+      target = LatLng(_gig.position.latitude, _gig.position.longitude);
+      field = 'nearPickupAt';
+    } else if (_step == GigStep.working && _gig.dropoffPosition != null) {
+      final d = _gig.dropoffPosition!;
+      target = LatLng(d.latitude, d.longitude);
+      field = 'nearDropoffAt';
+    } else {
+      return;
+    }
+    if (_nearAlertsSent.contains(field)) return;
+    final dist = Geolocator.distanceBetween(
+      pos.latitude,
+      pos.longitude,
+      target.latitude,
+      target.longitude,
+    );
+    if (dist > _nearAlertMeters) return;
+    _nearAlertsSent.add(field);
+    _targetRef
+        .update({field: FieldValue.serverTimestamp()})
+        .catchError((e) {
+          debugPrint('[WorkingUI] $field write failed: $e');
+          _nearAlertsSent.remove(field); // try again on the next position
+        });
   }
 
   Future<void> _confirmArrival() async {
@@ -1039,8 +1098,8 @@ class _WorkingUIState extends State<WorkingUI> {
         ? GigStepCopy(
             'Deliver to the drop-off point',
             _receiverPays
-                ? 'Follow the map to the drop-off and hand it to ${_payment!.payerLabel}, who pays you in cash. Tap Gig Complete once it\'s handed over.'
-                : 'Follow the map to the drop-off. Tap Gig Complete once it\'s handed over.',
+                ? 'Follow the map to the drop-off and hand it to ${_payment!.payerLabel}, who pays you in cash. Tap Delivered once it\'s handed over — it shows when you\'re within 20 m.'
+                : 'Follow the map to the drop-off. Tap Delivered once it\'s handed over — it shows when you\'re within 20 m.',
           )
         : _receiverPays && _step == GigStep.taskComplete
         ? GigStepCopy(
@@ -1282,8 +1341,13 @@ class _WorkingUIState extends State<WorkingUI> {
                                   !_cancelPending && _step == GigStep.arrived,
                               onStartGig: _startWork,
                               showGigComplete:
-                                  !_cancelPending && _step == GigStep.working,
+                                  !_cancelPending &&
+                                  _step == GigStep.working &&
+                                  (!_gig.hasDropoff || _nearDropoff),
                               onGigComplete: _completeWork,
+                              gigCompleteLabel: _gig.hasDropoff
+                                  ? 'Delivered'
+                                  : 'Gig Complete',
                               accent: kWorkerAccent,
                               stepLabels: _gig.hasDropoff
                                   ? kStepLabelsDelivery
@@ -1666,21 +1730,34 @@ class _NavMapCoreState extends State<_NavMapCore> {
       return;
     }
 
-    // Fit every point along the route too, not just the two endpoints —
-    // otherwise a curvy road can bow outside the bounds and get clipped.
+    // Fit the worker, the current leg's destination (widget.gig — the
+    // pick-up, then the drop-off) and the route still ahead, so the camera
+    // zooms in as the worker closes in. Every route point counts, or a curvy
+    // road can bow outside the bounds and get clipped. The other delivery
+    // point is left out: keeping both pick-up and drop-off in frame stopped
+    // the zoom at their distance apart.
     var swLat = min(gigPos.latitude, worker.latitude);
     var swLng = min(gigPos.longitude, worker.longitude);
     var neLat = max(gigPos.latitude, worker.latitude);
     var neLng = max(gigPos.longitude, worker.longitude);
-    for (final p in [
-      ...widget.routePoints,
-      if (widget.pickup != null) widget.pickup!,
-      if (widget.dropoff != null) widget.dropoff!,
-    ]) {
+    for (final p in widget.routePoints) {
       swLat = min(swLat, p.latitude);
       swLng = min(swLng, p.longitude);
       neLat = max(neLat, p.latitude);
       neLng = max(neLng, p.longitude);
+    }
+    // At least ~150 m across, so the last few metres don't zoom to street
+    // furniture level.
+    const minSpan = 0.0014;
+    if (neLat - swLat < minSpan) {
+      final c = (neLat + swLat) / 2;
+      swLat = c - minSpan / 2;
+      neLat = c + minSpan / 2;
+    }
+    if (neLng - swLng < minSpan) {
+      final c = (neLng + swLng) / 2;
+      swLng = c - minSpan / 2;
+      neLng = c + minSpan / 2;
     }
 
     if (_useGoogleMaps) {

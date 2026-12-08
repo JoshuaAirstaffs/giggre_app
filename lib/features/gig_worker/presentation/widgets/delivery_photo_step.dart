@@ -7,7 +7,7 @@ import '../../../gig_shared/active_gig_theme.dart';
 
 /// The photo a worker must take before moving a delivery gig on: of the item
 /// at the pick-up (before Start Gig) and of it handed over at the drop-off
-/// (before Gig Complete). Opens the camera straight away, then shows the shot
+/// (before Delivered). Opens the camera straight away, then shows the shot
 /// with Retake / confirm. Returns the photo, or null if they backed out — the
 /// caller then leaves the status as it was.
 Future<File?> showDeliveryPhotoStep(

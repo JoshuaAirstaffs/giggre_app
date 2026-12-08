@@ -90,6 +90,7 @@ class DeliveryPayerField extends StatelessWidget {
     required this.nameController,
     required this.phoneController,
     this.showNameError = false,
+    this.accent = kBlue,
   });
 
   final DeliveryPayer payer;
@@ -98,7 +99,8 @@ class DeliveryPayerField extends StatelessWidget {
   final TextEditingController phoneController;
   final bool showNameError;
 
-  static const accent = Color(0xFF16A34A);
+  /// The posting screen's colour, so the choice matches the rest of the form.
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
