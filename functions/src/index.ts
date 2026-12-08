@@ -1620,6 +1620,16 @@ export {
   onOfferedGigLocationAnswered,
 } from "./locationRequests";
 
+// Work invoices (proof of work + payment record). See functions/src/invoices.ts.
+export {
+  onQuickGigInvoice,
+  onOpenGigInvoice,
+  onOfferedGigInvoice,
+  onQuickGigSlotInvoice,
+  onOpenGigSlotInvoice,
+  onOfferedGigSlotInvoice,
+} from "./invoices";
+
 // Scheduled advertisement pushes from the admin Notifications page. See functions/src/announcements.ts.
 export { sendScheduledAnnouncements } from "./announcements";
 

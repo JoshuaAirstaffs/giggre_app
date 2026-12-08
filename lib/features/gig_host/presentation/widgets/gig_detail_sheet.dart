@@ -38,6 +38,8 @@ import '../../edit_gig.dart';
 import '../post_quick_gig_screen.dart';
 import 'host_payment_code_sheet.dart';
 import 'payment_selection_sheet.dart';
+import '../../../../core/services/invoice_service.dart';
+import '../../../gig_shared/invoice_widgets.dart';
 import 'quick_gig_search_sheet.dart';
 import '../../../../core/widgets/gig_completion_celebration.dart';
 import '../../../../core/models/rating_summary.dart';
@@ -568,6 +570,27 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
     if (popWhenDone && mounted) Navigator.pop(context);
   }
 
+  /// Shows the worker's invoice before paying. proceed=false when the host
+  /// disputes or closes it; amount is the invoice total once approved (null
+  /// for older gigs without an invoice, which keep the old amount).
+  Future<({bool proceed, double? amount})> _reviewWorkInvoice(
+    String? workerId,
+  ) async {
+    if (workerId == null) return (proceed: true, amount: null);
+    final id = InvoiceService.idFor(_collection, widget.gigId, workerId);
+    final decision = await reviewInvoiceBeforePaying(context, invoiceId: id);
+    switch (decision) {
+      case InvoiceDecision.approved:
+        final inv = await InvoiceService.fetch(id);
+        return (proceed: true, amount: inv?.amount);
+      case InvoiceDecision.noInvoice:
+        return (proceed: true, amount: null);
+      case InvoiceDecision.disputed:
+      case null:
+        return (proceed: false, amount: null);
+    }
+  }
+
   Future<void> _confirmCompleted() async {
     final data = _data;
     if (data == null) return;
@@ -592,6 +615,12 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         ? hourlyPayAmount(hourlyRate, durationSeconds)
         : budget;
 
+    // Work invoice: the host reviews the worker's proof first. Approving
+    // makes the invoice amount the default payment; a dispute stops here.
+    final review = await _reviewWorkInvoice(workerId);
+    if (!review.proceed || !mounted) return;
+    final payAmount = review.amount ?? payableAmount;
+
     // Receiver pays on delivery: no code — the host just confirms the
     // delivery; the worker then confirms the receiver's cash themselves.
     final delivery = DeliveryPayment.fromData(data);
@@ -600,7 +629,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         ref: db.collection(_collection).doc(widget.gigId),
         workerId: workerId,
         workerName: workerName,
-        amount: payableAmount,
+        amount: payAmount,
         currencyCode: currencyCode,
         payment: delivery,
       );
@@ -611,7 +640,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
     final confirmation = await PaymentSelectionSheet.show(
       context: context,
       gigTitle: title,
-      budget: payableAmount,
+      budget: payAmount,
       currencyCode: currencyCode,
       onConfirm: (paymentMethod, amount, adjustmentReason) async {
         paymentCode = _generatePaymentCode();
@@ -626,7 +655,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             // other way to know the hourly-computed (or adjusted) amount;
             // it never sees this host-side `payableAmount` calculation.
             'finalAmount': amount,
-            if (amount != payableAmount) 'adjustedAmount': amount,
+            if (amount != payAmount) 'adjustedAmount': amount,
             if (adjustmentReason != null)
               'amountAdjustmentReason': adjustmentReason,
           }),
@@ -794,13 +823,19 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
         ? hourlyPayAmount(hourlyRate, worker.durationSeconds!)
         : worker.rate;
 
+    // Work invoice: the host reviews the worker's proof first. Approving
+    // makes the invoice amount the default payment; a dispute stops here.
+    final review = await _reviewWorkInvoice(worker.workerId);
+    if (!review.proceed || !mounted) return;
+    final payAmount = review.amount ?? payableAmount;
+
     final delivery = DeliveryPayment.fromData(gigData);
     if (GigDropoff.fromData(gigData) != null && delivery.receiverPays) {
       await _confirmReceiverPaysDelivery(
         ref: slotRef,
         workerId: worker.workerId,
         workerName: worker.workerName,
-        amount: payableAmount,
+        amount: payAmount,
         currencyCode: worker.currencyCode,
         payment: delivery,
         slotWorkerId: worker.workerId,
@@ -813,7 +848,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
     final confirmation = await PaymentSelectionSheet.show(
       context: context,
       gigTitle: _data?['title'] as String? ?? 'Gig',
-      budget: payableAmount,
+      budget: payAmount,
       currencyCode: worker.currencyCode,
       onConfirm: (paymentMethod, amount, adjustmentReason) async {
         paymentCode = _generatePaymentCode();
@@ -824,7 +859,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
             'paymentCode': paymentCode,
             'paymentInitiatedAt': FieldValue.serverTimestamp(),
             'finalAmount': amount,
-            if (amount != payableAmount) 'adjustedAmount': amount,
+            if (amount != payAmount) 'adjustedAmount': amount,
             if (adjustmentReason != null)
               'amountAdjustmentReason': adjustmentReason,
           }),
