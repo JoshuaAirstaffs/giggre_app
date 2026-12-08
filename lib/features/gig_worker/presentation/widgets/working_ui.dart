@@ -566,6 +566,7 @@ class _WorkingUIState extends State<WorkingUI> {
                 _locationWarning = null;
               });
               _checkGeofence(pos);
+              _checkNearAlert(pos);
               // Re-fetch route only while travelling (to the gig, or on a
               // delivery's drop-off leg) and moved >30 m from last fetch
               if (_isTravelling) {
@@ -642,6 +643,45 @@ class _WorkingUIState extends State<WorkingUI> {
         _arrivedSoundPlayer.play(AssetSource('sounds/gig_sound.mp3'));
       }
     }
+  }
+
+  // Delivery gigs: the host gets a push when the worker comes within
+  // _nearAlertMeters of the pick-up (on the way there) or the drop-off (while
+  // delivering). The app stamps nearPickupAt / nearDropoffAt once; the
+  // progress trigger in functions/src/index.ts sends the push when the field
+  // first appears, so a re-stamp after a restart never notifies twice.
+  static const _nearAlertMeters = 40.0;
+  final Set<String> _nearAlertsSent = {};
+
+  void _checkNearAlert(Position pos) {
+    if (!_gig.hasDropoff || _approxOnly) return;
+    final LatLng target;
+    final String field;
+    if (_step == GigStep.navigating) {
+      target = LatLng(_gig.position.latitude, _gig.position.longitude);
+      field = 'nearPickupAt';
+    } else if (_step == GigStep.working && _gig.dropoffPosition != null) {
+      final d = _gig.dropoffPosition!;
+      target = LatLng(d.latitude, d.longitude);
+      field = 'nearDropoffAt';
+    } else {
+      return;
+    }
+    if (_nearAlertsSent.contains(field)) return;
+    final dist = Geolocator.distanceBetween(
+      pos.latitude,
+      pos.longitude,
+      target.latitude,
+      target.longitude,
+    );
+    if (dist > _nearAlertMeters) return;
+    _nearAlertsSent.add(field);
+    _targetRef
+        .update({field: FieldValue.serverTimestamp()})
+        .catchError((e) {
+          debugPrint('[WorkingUI] $field write failed: $e');
+          _nearAlertsSent.remove(field); // try again on the next position
+        });
   }
 
   Future<void> _confirmArrival() async {

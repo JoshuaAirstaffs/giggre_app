@@ -449,6 +449,9 @@ const PROGRESS_MILESTONES: Milestone[] = [
 function deliveryMilestones(receiverPays: boolean, receiverName: string): Milestone[] {
   const receiver = receiverName || "The receiver";
   return [
+    // Stamped once by the worker's app within 40 m (working_ui.dart, _checkNearAlert).
+    ["nearPickupAt", (n) => `${n} Is Almost at the Pick-up`, (n, t) => `${n} is less than 40 m from the pick-up for "${t}".`],
+    ["nearDropoffAt", (n) => `${n} Is Almost at the Drop-off`, (n, t) => `${n} is less than 40 m from the drop-off with "${t}".`],
     ["arrivedAt", (n) => `${n} Is at the Pick-up`, (n, t) => `${n} reached the pick-up for "${t}" and is collecting the item.`],
     ["workStartedAt", (n) => `${n} Picked Up Your Item`, (n, t) => `${n} is on the way to the drop-off with "${t}".`],
     [
