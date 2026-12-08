@@ -1083,6 +1083,14 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    // Suggested pay for delivery gigs: { enabled, spread, rates: { PHP: {
+    // base, perKm, minimum, step }, USD: {...} } }. Read while posting a
+    // gig (lib/features/gig_shared/delivery_price_suggestion.dart).
+    match /general_config/delivery_pricing {
+      allow read: if isAuth();
+      allow write: if isSuperAdmin();
+    }
+
     // Read by every signed-in user at startup (CurrentUserProvider's
     // _listenToGigVisibilityRules) to check allowGigAccessForUnverified —
     // needs the same non-admin read access as maintenance above, or that

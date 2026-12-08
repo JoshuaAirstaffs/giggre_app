@@ -32,6 +32,7 @@ import '../../../core/utils/gig_route.dart';
 import '../../../core/utils/google_geocode.dart';
 import '../../../core/utils/gig_area.dart';
 import '../../gig_shared/dropoff_point_field.dart';
+import '../../gig_shared/delivery_price_suggestion.dart';
 import '../../gig_shared/delivery_payment.dart';
 import '../../tutorial/controller/tutorial_controller.dart';
 import '../../tutorial/flows/offered_gig_flow.dart';
@@ -633,10 +634,27 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
         fromGps: _dropoffFromGps,
         locating: _locatingDropoff,
       ),
+      // Suggested pay from the road distance — fixed pay only. "Use" fills
+      // the Amount field above; the host can still type their own.
+      if (_payType != 'hourly')
+        DeliveryPriceSuggestion(
+          pickupLat: _pickupLatLng?.latitude,
+          pickupLng: _pickupLatLng?.longitude,
+          dropoffLat: _dropoff?.latitude,
+          dropoffLng: _dropoff?.longitude,
+          currency: _gigCurrency,
+          amountController: _budgetCtrl,
+          onUse: (amount) => setState(() {
+            _budgetCtrl.text = amount == amount.roundToDouble()
+                ? amount.toStringAsFixed(0)
+                : amount.toStringAsFixed(2);
+          }),
+        ),
       const SizedBox(height: 20),
       _SectionLabel('Who pays the worker?', required: true),
       const SizedBox(height: 10),
       DeliveryPayerField(
+        accent: _kPurple,
         payer: _payer,
         onChanged: (v) => setState(() {
           _payer = v;
