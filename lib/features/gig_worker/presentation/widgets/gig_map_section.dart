@@ -35,6 +35,7 @@ import '../../../gig_host/presentation/widgets/gig_images_picker.dart';
 import '../../../../helpers/snackbar_helper.dart';
 import '../../../../core/utils/cancellation_request.dart';
 import '../../../../core/utils/worker_active_gig.dart';
+import '../../../gig_shared/pet_care.dart';
 import '../../../gig_shared/user_profile_screen.dart';
 import '../../../reports/models/report_content_type.dart';
 import '../../../reports/report_service.dart';
@@ -123,6 +124,7 @@ class GigMarkerData {
     this.dropoffAddress = '',
     this.routeDistanceKm,
     this.dropoffPlace = const {},
+    this.petInfo,
   });
 
   // Delivery / errand gigs: [position] / [address] are the pick-up point and
@@ -132,6 +134,9 @@ class GigMarkerData {
   final double? routeDistanceKm;
   final Map<String, String> dropoffPlace;
   bool get hasDropoff => dropoffPosition != null;
+
+  /// Pet care gigs: what the host said about the pet(s) (gig_shared/pet_care.dart).
+  final PetInfo? petInfo;
 
   /// This gig with a different point as its location — the active-gig map
   /// uses it to switch its destination to the drop-off for the delivery leg.
@@ -168,6 +173,7 @@ class GigMarkerData {
         dropoffAddress: dropoffAddress,
         routeDistanceKm: routeDistanceKm,
         dropoffPlace: dropoffPlace,
+        petInfo: petInfo,
       );
 
   /// This gig with the exact pick-up / drop-off from its private location
@@ -219,6 +225,7 @@ class GigMarkerData {
       dropoffPlace: exact.containsKey(kDropoffPlaceField)
           ? strMap(exact[kDropoffPlaceField])
           : dropoffPlace,
+      petInfo: petInfo,
     );
   }
 
@@ -421,6 +428,7 @@ GigMarkerData? gigMarkerFromDoc(
     dropoffAddress: drop?.address ?? '',
     routeDistanceKm: drop?.distanceKm,
     dropoffPlace: drop?.place ?? const {},
+    petInfo: PetInfo.fromData(data),
   );
 }
 
@@ -1325,6 +1333,20 @@ void showFullGigDetailSheet(
                     ? gig.experienceLevel
                     : '—',
               ),
+              if (gig.petInfo != null) ...[
+                const SizedBox(height: 18),
+                PetInfoSummary(
+                  info: gig.petInfo!,
+                  labelStyle: TextStyle(
+                    color: kSub,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                  ),
+                  textColor: onSurface,
+                  mutedColor: kSub,
+                ),
+              ],
               if (gig.images.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
@@ -6552,6 +6574,14 @@ class _GigListCard extends StatelessWidget {
                                           ),
                                         ),
                                       TextSpan(text: skill),
+                                      if (gig.petInfo != null &&
+                                          petCardWarning(gig.petInfo!) != null)
+                                        TextSpan(
+                                          text: ' · ${petCardWarning(gig.petInfo!)}',
+                                          style: const TextStyle(
+                                            color: kPetWarning,
+                                          ),
+                                        ),
                                     ],
                                   ),
                                   maxLines: 1,

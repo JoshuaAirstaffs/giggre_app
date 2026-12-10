@@ -32,6 +32,7 @@ import '../../../core/utils/gig_area.dart';
 import '../../gig_shared/dropoff_point_field.dart';
 import '../../gig_shared/delivery_price_suggestion.dart';
 import '../../gig_shared/delivery_payment.dart';
+import '../../gig_shared/pet_care.dart';
 import '../../tutorial/controller/tutorial_controller.dart';
 import '../../tutorial/flows/open_gig_flow.dart';
 import '../../tutorial/widgets/tutorial_anchor.dart';
@@ -110,6 +111,19 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   bool _dropoffError = false;
 
   bool get _isRouteGig => RouteGigRules.instance.isRouteSkill(_selectedSkill);
+
+  // Pet care (gig_shared/pet_care.dart).
+
+  bool get _isPetGig =>
+
+      PetCareRules.instance.isPetSkill(_selectedSkill) ||
+
+      PetCareRules.instance.isPetTaskType(_taskTypeId);
+
+  PetInfo _pet = const PetInfo();
+
+  // Cat gig: the form leaves out the dog-only behaviours.
+  bool get _petCatOnly => PetCareRules.instance.isCatOnly(skill: _selectedSkill, taskTypeId: _taskTypeId);
   // GSIN task type (admin catalog) — gives the gig its GSINS/GSKU codes.
   String? _taskTypeId;
   // Typed under "Other" (task type not in the GSIN Library).
@@ -221,6 +235,10 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
     _payer = pay.payer;
     _receiverNameCtrl.text = pay.receiverName;
     _receiverPhoneCtrl.text = pay.receiverPhone;
+    final pet = PetInfo.fromData(d);
+    if (pet != null) {
+      _pet = pet;
+    }
   }
 
   static String _fmtNum(num n) =>
@@ -230,6 +248,9 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
   void initState() {
     super.initState();
     RouteGigRules.instance.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+    PetCareRules.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
     _fetchGpsLocation();
@@ -505,6 +526,21 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
     return routeDistanceKm(GeoPoint(p.latitude, p.longitude), _dropoff!);
   }
 
+  Widget _buildPetSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 20),
+      _SectionLabel('About the pet(s)'),
+      const SizedBox(height: 12),
+      PetInfoField(
+        accent: kBlue,
+        info: _pet,
+        catOnly: _petCatOnly,
+        onChanged: (v) => setState(() => _pet = v),
+      ),
+    ],
+  );
+
   Widget _buildDropoffSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -753,6 +789,11 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
               receiverName: _receiverNameCtrl.text,
               receiverPhone: _receiverPhoneCtrl.text,
             ),
+            ...petInfoFields(
+              isPetGig: _isPetGig,
+              isEdit: true,
+              info: _pet,
+            ),
           },
         );
         if (!mounted) return;
@@ -800,6 +841,11 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
           payer: _payer,
           receiverName: _receiverNameCtrl.text,
           receiverPhone: _receiverPhoneCtrl.text,
+        ),
+        ...petInfoFields(
+          isPetGig: _isPetGig,
+          isEdit: false,
+          info: _pet,
         ),
         if (_taskTypeId != null && _taskTypeId != kOtherTaskTypeId)
           'taskTypeId': _taskTypeId,
@@ -1085,8 +1131,9 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                   id: 'postGig.description',
                   child: _buildTextField(
                     controller: _descCtrl,
-                    hint:
-                        'Describe the task, deliverables, and expectations...',
+                    hint: _isPetGig
+                        ? kPetDescriptionHint
+                        : 'Describe the task, deliverables, and expectations...',
                     maxLines: 4,
                   ),
                 ),
@@ -1273,6 +1320,7 @@ class _PostOpenGigScreenState extends State<PostOpenGigScreen> {
                   child: _buildLocationSection(),
                 ),
                 if (_isRouteGig) _buildDropoffSection(),
+                if (_isPetGig) _buildPetSection(),
                 const SizedBox(height: 36),
 
                 // ── Post Button ───────────────────────────────────

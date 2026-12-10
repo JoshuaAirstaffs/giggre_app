@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/gig_area.dart';
 import 'gig_map_section.dart';
+import '../../../gig_shared/pet_care.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Dispatch Offer Card — countdown overlay for incoming quick gigs
@@ -306,6 +307,37 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
                   child: Text(
                     'Drop-off: ${gigAreaOrHidden(widget.gig.dropoffAddress, widget.gig.dropoffPlace)}'
                     '${widget.gig.routeDistanceKm != null ? ' · ${widget.gig.routeDistanceKm!.toStringAsFixed(1)} km' : ''}',
+                    style: TextStyle(color: kSub, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          // Pet care gig: what the worker is taking on, before accepting.
+          if (widget.gig.petInfo case final pet?
+              when petCardLine(pet) != null ||
+                  petCardWarning(pet) != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.pets_rounded, color: kSub, size: 14),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        if (petCardWarning(pet) case final w?)
+                          TextSpan(
+                            text: w,
+                            style: const TextStyle(color: kPetWarning),
+                          ),
+                        if (petCardLine(pet) case final v?)
+                          TextSpan(
+                            text: petCardWarning(pet) == null ? v : ' · $v',
+                          ),
+                      ],
+                    ),
                     style: TextStyle(color: kSub, fontSize: 12),
                   ),
                 ),

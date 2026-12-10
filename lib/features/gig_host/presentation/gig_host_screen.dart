@@ -19,6 +19,7 @@ import 'package:flutter_map/flutter_map.dart' as fm;
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/providers/current_user_provider.dart';
 import '../../../core/services/gms_availability.dart';
 import '../../../core/theme/app_colors.dart';
@@ -428,6 +429,11 @@ const _kAvatarBlue = Color(0xFF2B6FB5);
 // card and the map fall back to the nearest online workers instead.
 double _workerRangeMeters() => DistanceUnits.toKm(10) * 1000;
 const int _kNearestWorkersCount = 10;
+
+// Workers Near You: map and list together, or just one — same switch as the
+// worker's Gigs Near You. Remembered per device.
+enum _WorkersViewMode { both, map, list }
+const String _kWorkersViewModePrefKey = 'host_workers_view_mode';
 
 class _WorkersOnlineCard extends StatefulWidget {
   final String uid;
@@ -1461,9 +1467,89 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
 
   late final CurrentUserProvider _userProvider;
 
+  _WorkersViewMode _viewMode = _WorkersViewMode.both;
+  bool get _showsMap => _viewMode != _WorkersViewMode.list;
+
+  Future<void> _loadSavedViewMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_kWorkersViewModePrefKey);
+      final mode = _WorkersViewMode.values.where((m) => m.name == saved).firstOrNull;
+      if (mode != null && mode != _viewMode && mounted) {
+        setState(() => _viewMode = mode);
+      }
+    } catch (_) {}
+  }
+
+  void _setViewMode(_WorkersViewMode mode) {
+    if (mode == _viewMode) return;
+    setState(() {
+      _viewMode = mode;
+      // List only: the map widget goes away, so drop its controller — it's
+      // recreated (onMapCreated / onMapReady) when the map comes back.
+      if (mode == _WorkersViewMode.list) {
+        _googleMapController = null;
+        _osmMapReady = false;
+      }
+    });
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(_kWorkersViewModePrefKey, mode.name))
+        .catchError((_) => false);
+  }
+
+  Widget _buildViewModeToggle() {
+    Widget segment(_WorkersViewMode mode, String label) {
+      final active = _viewMode == mode;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: active,
+          child: GestureDetector(
+            onTap: () => _setViewMode(mode),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? kGold : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: active ? Colors.white : kSub,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: 138,
+      height: 30,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: [
+          segment(_WorkersViewMode.both, 'Both'),
+          segment(_WorkersViewMode.map, 'Map'),
+          segment(_WorkersViewMode.list, 'List'),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadSavedViewMode();
     _userProvider = context.read<CurrentUserProvider>();
     _myLocation =
         (_userProvider.lastLat != null && _userProvider.lastLng != null)
@@ -2220,12 +2306,13 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
   static const int _kInlineWorkers = 5;
 
   // "Online Workers" — under the map, above Your Gigs: the nearest few,
-  // tap one to offer a gig; See all opens the full list.
-  Widget _buildOnlineWorkersList(BuildContext context) {
+  // tap one to offer a gig; See more opens every nearby worker on a screen.
+  // [all]: List view — every nearby worker right here, no "See more".
+  Widget _buildOnlineWorkersList(BuildContext context, {bool all = false}) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sorted = _sortedWorkers();
-    final shown = sorted.list.take(_kInlineWorkers).toList();
+    final shown = all ? sorted.list : sorted.list.take(_kInlineWorkers).toList();
     final range = DistanceUnits.formatKmRounded(DistanceUnits.toKm(10));
     final subtitle = sorted.list.isEmpty
         ? 'No one is online for gigs right now'
@@ -2243,20 +2330,22 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Online Workers',
-                    style: TextStyle(color: onSurface, fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 2),
+                  if (!all) ...[
+                    Text(
+                      'Online Workers',
+                      style: TextStyle(color: onSurface, fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 2),
+                  ],
                   Text(subtitle, style: TextStyle(color: kSub, fontSize: 11.5)),
                 ],
               ),
             ),
-            if (sorted.list.length > _kInlineWorkers)
+            if (!all && sorted.list.length > _kInlineWorkers)
               TextButton(
                 onPressed: showWorkersInRangeList,
                 child: Text(
-                  'See all (${sorted.list.length})',
+                  'See more',
                   style: TextStyle(color: kGoldText, fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
@@ -2300,26 +2389,70 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
     );
   }
 
-  /// Dashboard "View": workers in range, or the nearest ones, nearest first.
+  /// "See more": every nearby worker on its own screen, nearest first. Kept
+  /// live through _fullScreenTick (bumped with every worker/location update
+  /// here), so it needs no Firestore listener of its own.
   void showWorkersInRangeList() {
-    final me = _myLocation;
-    final list = [..._workers];
-    double? dist(_WorkerData w) => me == null
-        ? null
-        : Geolocator.distanceBetween(me.latitude, me.longitude, w.position.latitude, w.position.longitude);
-    if (me != null) list.sort((a, b) => dist(a)!.compareTo(dist(b)!));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ValueListenableBuilder<int>(
+          valueListenable: _fullScreenTick,
+          builder: (ctx, _, _) => _buildNearbyWorkersScreen(ctx),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNearbyWorkersScreen(BuildContext ctx) {
+    final onSurface = Theme.of(ctx).colorScheme.onSurface;
+    final isDark = Theme.of(ctx).brightness == Brightness.dark;
+    final sorted = _sortedWorkers();
+    final list = sorted.list;
     final range = DistanceUnits.formatKmRounded(DistanceUnits.toKm(10));
-    final fallback = _nearestFallbackM != null;
-    _showWorkerList(
-      context,
-      list,
-      title: list.isEmpty
-          ? 'No workers online'
-          : fallback
-              ? 'Nearest ${list.length} online ${list.length == 1 ? 'worker' : 'workers'}'
-              : '${list.length} ${list.length == 1 ? 'worker' : 'workers'} within $range',
-      note: fallback ? 'No workers online within $range — these are the closest.' : null,
-      distanceOf: me == null ? null : (w) => DistanceUnits.format(dist(w)!),
+    final subtitle = list.isEmpty
+        ? 'No one is online for gigs right now'
+        : _nearestFallbackM != null
+            ? 'None within $range — showing the nearest ${list.length}'
+            : '${list.length} ${list.length == 1 ? 'worker' : 'workers'} within $range · nearest first';
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Nearby workers',
+              style: TextStyle(color: onSurface, fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            Text(subtitle, style: TextStyle(color: kSub, fontSize: 11.5)),
+          ],
+        ),
+      ),
+      body: list.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Post a gig and workers will see it when they come online.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kSub, fontSize: 13),
+                ),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              itemCount: list.length,
+              separatorBuilder: (_, _) => Divider(
+                height: 1,
+                color: isDark ? kBorder.withValues(alpha: 0.4) : Colors.grey.withValues(alpha: 0.12),
+              ),
+              itemBuilder: (_, i) => _ClusterWorkerTile(
+                key: ValueKey('nearby-${list[i].id}'),
+                w: list[i],
+                distanceLabel: sorted.distanceOf?.call(list[i]),
+                onOffer: () => _offerTo(list[i]),
+              ),
+            ),
     );
   }
 
@@ -2665,57 +2798,30 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
   Widget build(BuildContext context) {
     _context = context;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final heading = Text(
+      'Workers Near You',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: onSurface,
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    final controls = <Widget>[_buildViewModeToggle()];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section header
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Workers Near You',
-                style: TextStyle(
-                  color: onSurface,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF22C55E).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFF22C55E).withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF22C55E),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _nearestFallbackM != null ? 'Nearest ${_workers.length}' : '${_workers.length} Online',
-                    style: const TextStyle(
-                      color: Color(0xFF22C55E),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        // Section header — on narrow phones (< 360 dp) the controls get
+        // their own line so the heading isn't cut off.
+        if (narrow) ...[
+          heading,
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: controls),
+        ] else
+          Row(children: [Expanded(child: heading), ...controls]),
         const SizedBox(height: 12),
 
         // Nobody within range → note + the nearest online workers on the map
@@ -2738,10 +2844,11 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                     style: TextStyle(color: onSurface, fontSize: 12, height: 1.3),
                   ),
                 ),
-                TextButton(
-                  onPressed: _showNearestWorkersOnMap,
-                  child: const Text('Show', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
+                if (_showsMap)
+                  TextButton(
+                    onPressed: _showNearestWorkersOnMap,
+                    child: const Text('Show', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
               ],
             ),
           ),
@@ -2749,22 +2856,29 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
         ],
 
         // Map
-        _buildMapStack(isFullScreen: false),
-        const SizedBox(height: 8),
-        Center(
-          child: Text(
-            'Tap the map to explore · Worker locations are approximate (~1 km)',
-            style: TextStyle(color: kSub.withValues(alpha: 0.7), fontSize: 11),
+        if (_showsMap) ...[
+          _buildMapStack(isFullScreen: false),
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'Tap the map to explore · Worker locations are approximate (~1 km)',
+              style: TextStyle(color: kSub.withValues(alpha: 0.7), fontSize: 11),
+            ),
           ),
-        ),
-        const SizedBox(height: 24),
+        ],
 
-        // Online workers list — between the map and Your Gigs. Built once
-        // scrolled near (core/widgets/lazy_section.dart).
-        LazySection(
-          placeholderHeight: 320,
-          builder: (context) => _buildOnlineWorkersList(context),
-        ),
+        // "Both": the nearest few under the map (built once scrolled near —
+        // core/widgets/lazy_section.dart), See more for everyone.
+        if (_viewMode == _WorkersViewMode.both) ...[
+          const SizedBox(height: 24),
+          LazySection(
+            placeholderHeight: 320,
+            builder: (context) => _buildOnlineWorkersList(context),
+          ),
+        ],
+        // "List": every nearby worker, first thing in the section.
+        if (_viewMode == _WorkersViewMode.list)
+          _buildOnlineWorkersList(context, all: true),
       ],
     );
   }
