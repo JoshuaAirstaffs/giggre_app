@@ -314,7 +314,9 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
             ),
           ],
           // Pet care gig: what the worker is taking on, before accepting.
-          if (widget.gig.petInfo != null) ...[
+          if (widget.gig.petInfo case final pet?
+              when petCardLine(pet) != null ||
+                  petCardWarning(pet) != null) ...[
             const SizedBox(height: 4),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,11 +327,14 @@ class _DispatchOfferCardState extends State<DispatchOfferCard> {
                   child: Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: petCardLine(widget.gig.petInfo!)),
-                        if (petCardWarning(widget.gig.petInfo!) != null)
+                        if (petCardWarning(pet) case final w?)
                           TextSpan(
-                            text: ' · ${petCardWarning(widget.gig.petInfo!)}',
+                            text: w,
                             style: const TextStyle(color: kPetWarning),
+                          ),
+                        if (petCardLine(pet) case final v?)
+                          TextSpan(
+                            text: petCardWarning(pet) == null ? v : ' · $v',
                           ),
                       ],
                     ),

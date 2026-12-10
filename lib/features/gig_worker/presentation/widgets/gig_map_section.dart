@@ -6574,10 +6574,6 @@ class _GigListCard extends StatelessWidget {
                                           ),
                                         ),
                                       TextSpan(text: skill),
-                                      if (gig.petInfo != null)
-                                        TextSpan(
-                                          text: ' · ${petCardLine(gig.petInfo!)}',
-                                        ),
                                       if (gig.petInfo != null &&
                                           petCardWarning(gig.petInfo!) != null)
                                         TextSpan(

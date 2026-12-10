@@ -161,23 +161,8 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
 
   PetInfo _pet = const PetInfo();
 
-  bool _petTouched = false; // host changed the pet section
-
-  bool _petError = false;
-
-  final _petNotesCtrl = TextEditingController();
-
-  // Until the host touches it, the pet type follows the skill (Dog Walking → Dog).
-
-  PetInfo get _petEffective {
-
-    if (_petTouched || _pet.types.isNotEmpty) return _pet;
-
-    final t = PetCareRules.instance.defaultTypeFor(skill: _selectedSkill, taskTypeId: _taskTypeId);
-
-    return t == null ? _pet : _pet.copyWith(types: {t});
-
-  }
+  // Cat gig: the form leaves out the dog-only behaviours.
+  bool get _petCatOnly => PetCareRules.instance.isCatOnly(skill: _selectedSkill, taskTypeId: _taskTypeId);
   // GSIN task type (admin catalog) — gives the gig its GSINS/GSKU codes.
   String? _taskTypeId;
   // Typed under "Other" (task type not in the GSIN Library).
@@ -290,8 +275,6 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
     final pet = PetInfo.fromData(d);
     if (pet != null) {
       _pet = pet;
-      _petTouched = true;
-      _petNotesCtrl.text = pet.notes;
     }
   }
 
@@ -422,7 +405,6 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
   void dispose() {
     _receiverNameCtrl.dispose();
     _receiverPhoneCtrl.dispose();
-    _petNotesCtrl.dispose();
     _imagesCtrl.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
@@ -665,14 +647,9 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
       const SizedBox(height: 12),
       PetInfoField(
         accent: _kPurple,
-        info: _petEffective,
-        onChanged: (v) => setState(() {
-          _pet = v;
-          _petTouched = true;
-          _petError = false;
-        }),
-        notesController: _petNotesCtrl,
-        showError: _petError,
+        info: _pet,
+        catOnly: _petCatOnly,
+        onChanged: (v) => setState(() => _pet = v),
       ),
     ],
   );
@@ -792,11 +769,6 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
         _receiverNameCtrl.text.trim().isEmpty) {
       setState(() => _receiverNameError = true);
       _showSnack("Add the name of the person receiving the delivery.", isError: true);
-      return;
-    }
-    if (_isPetGig && !_petEffective.isComplete) {
-      setState(() => _petError = true);
-      _showSnack('Pick the pet type, so workers know what to expect.', isError: true);
       return;
     }
 
@@ -952,8 +924,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
             ...petInfoFields(
               isPetGig: _isPetGig,
               isEdit: true,
-              info: _petEffective,
-              notes: _petNotesCtrl.text,
+              info: _pet,
             ),
           },
           workerSlotIds: isSingle
@@ -1010,8 +981,7 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
             ...petInfoFields(
               isPetGig: _isPetGig,
               isEdit: false,
-              info: _petEffective,
-              notes: _petNotesCtrl.text,
+              info: _pet,
             ),
             if (_taskTypeId != null && _taskTypeId != kOtherTaskTypeId)
               'taskTypeId': _taskTypeId,
@@ -1327,8 +1297,9 @@ class _PostOfferedGigScreenState extends State<PostOfferedGigScreen> {
                   id: 'postGig.description',
                   child: _buildTextField(
                     controller: _descCtrl,
-                    hint:
-                        'Describe the task, expectations, and any special notes...',
+                    hint: _isPetGig
+                        ? kPetDescriptionHint
+                        : 'Describe the task, expectations, and any special notes...',
                     maxLines: 4,
                   ),
                 ),
