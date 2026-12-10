@@ -117,7 +117,11 @@ async function issueInvoice(col: string, gigId: string, gig: Data, slot: Data | 
       hoursBilled: pay.hoursBilled,
       capped: pay.capped,
       amount: pay.amount,
-      acceptedAt: ts(progress.acceptedAt) ?? ts(gig.acceptedAt),
+      acceptedAt:
+        // Open gigs record the host picking the worker as selectedAt, quick
+        // gigs as assignedAt; offered gigs (and slots) as acceptedAt.
+        ts(progress.acceptedAt) ?? ts(progress.selectedAt) ?? ts(progress.assignedAt) ??
+        ts(gig.acceptedAt) ?? ts(gig.selectedAt) ?? ts(gig.assignedAt),
       arrivedAt: ts(progress.arrivedAt),
       workStartedAt: ts(progress.workStartedAt),
       workCompletedAt: ts(progress.workCompletedAt),
