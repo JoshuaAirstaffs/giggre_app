@@ -34,6 +34,7 @@ import '../../../gig_shared/active_gig_step.dart';
 import '../../../gig_shared/active_gig_widgets.dart';
 import '../../../gig_shared/route_pins.dart';
 import '../../../gig_shared/gig_description_block.dart';
+import '../../../gig_shared/pet_care.dart';
 import '../../../gig_shared/delivery_payment.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/providers/current_user_provider.dart';
@@ -2308,6 +2309,20 @@ class _GigHostCard extends StatelessWidget {
             GigDescriptionBlock(
               text: gig.description.trim(),
               accent: kWorkerAccent.solid,
+            ),
+          ],
+          if (gig.petInfo != null) ...[
+            const SizedBox(height: 12),
+            PetInfoSummary(
+              info: gig.petInfo!,
+              labelStyle: TextStyle(
+                fontSize: 10.5,
+                letterSpacing: 0.8,
+                fontWeight: FontWeight.w700,
+                color: activeGigTextMuted(isDark),
+              ),
+              textColor: activeGigTextSecondary(isDark),
+              mutedColor: activeGigTextMuted(isDark),
             ),
           ],
           const SizedBox(height: 14),

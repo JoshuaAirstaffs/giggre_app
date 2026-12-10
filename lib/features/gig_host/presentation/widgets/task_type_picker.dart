@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/services/content_filter_service.dart';
 import '../../../../core/services/skill_icon_service.dart';
+import '../../../gig_shared/pet_care.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:giggre_app/core/services/cached_reads.dart';
 
@@ -183,10 +184,13 @@ class _TaskTypeFieldState extends State<TaskTypeField> {
     // linked in the admin since (the cache lasts 6 h). Check the server once.
     final skillKey = (widget.skill ?? '').trim().toLowerCase();
     if (matches.isEmpty && skillKey.isNotEmpty && _refreshedFor.add(skillKey)) {
-      loadGsinTaskTypes(force: true).then((fresh) {
+      loadGsinTaskTypes(force: true).then((fresh) async {
         if (!mounted || fresh.isEmpty) return;
-        // The cache now holds the fresh library — refresh the skill icons too.
+        // The cache now holds the fresh library — rebuild what's derived from
+        // it before the auto-pick below rebuilds the form.
         SkillIconService.instance.reload();
+        await PetCareRules.instance.reload();
+        if (!mounted) return;
         setState(() => _options = fresh);
         _autoPick();
       });
