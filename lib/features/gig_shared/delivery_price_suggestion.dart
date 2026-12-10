@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/distance_units.dart';
 
 // ── Suggested pay for delivery gigs ─────────────────────────────────────────
 // While posting a pick-up → drop-off gig, suggests a pay range from the road
@@ -211,6 +212,9 @@ class _DeliveryPriceSuggestionState extends State<DeliveryPriceSuggestion> {
   void initState() {
     super.initState();
     widget.amountController?.addListener(_onAmountChanged);
+    // US → miles; rebuild once the region is known.
+    DistanceUnits.region.addListener(_onAmountChanged);
+    DistanceUnits.ensure(context);
     _refresh();
   }
 
@@ -221,6 +225,7 @@ class _DeliveryPriceSuggestionState extends State<DeliveryPriceSuggestion> {
   @override
   void dispose() {
     widget.amountController?.removeListener(_onAmountChanged);
+    DistanceUnits.region.removeListener(_onAmountChanged);
     super.dispose();
   }
 
@@ -321,10 +326,12 @@ class _DeliveryPriceSuggestionState extends State<DeliveryPriceSuggestion> {
           : '$sym${v.toStringAsFixed(2)}';
     }
 
+    // km, or miles for US users (DistanceUnits).
+    final shown = DistanceUnits.format(route.km * 1000);
     final distance = route.roadKnown
-        ? '${route.km.toStringAsFixed(1)} km by road'
+        ? '$shown by road'
             '${route.minutes != null ? ' · ~${route.minutes} min drive' : ''}'
-        : 'about ${route.km.toStringAsFixed(1)} km';
+        : 'about $shown';
 
     final current = double.tryParse(widget.amountController?.text.trim() ?? '');
     final applied = current != null && (current - s.mid).abs() < 0.005;
