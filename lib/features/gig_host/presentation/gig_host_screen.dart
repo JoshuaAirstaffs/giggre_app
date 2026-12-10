@@ -2307,12 +2307,14 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
 
   // "Online Workers" — under the map, above Your Gigs: the nearest few,
   // tap one to offer a gig; See more opens every nearby worker on a screen.
-  // [all]: List view — every nearby worker right here, no "See more".
+  // Both and List views: the 5 nearest, See more for everyone else.
+  // [all] is the List view (no map above): no "Online Workers" title, and
+  // the rows fade up.
   Widget _buildOnlineWorkersList(BuildContext context, {bool all = false}) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sorted = _sortedWorkers();
-    final shown = all ? sorted.list : sorted.list.take(_kInlineWorkers).toList();
+    final shown = sorted.list.take(_kInlineWorkers).toList();
     final range = DistanceUnits.formatKmRounded(DistanceUnits.toKm(10));
     final subtitle = sorted.list.isEmpty
         ? 'No one is online for gigs right now'
@@ -2341,7 +2343,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                 ],
               ),
             ),
-            if (!all && sorted.list.length > _kInlineWorkers)
+            if (sorted.list.length > _kInlineWorkers)
               TextButton(
                 onPressed: showWorkersInRangeList,
                 child: Text(
@@ -2375,12 +2377,28 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                           height: 1,
                           color: isDark ? kBorder.withValues(alpha: 0.4) : Colors.grey.withValues(alpha: 0.12),
                         ),
-                      _ClusterWorkerTile(
-                        key: ValueKey('online-${shown[i].id}'),
-                        w: shown[i],
-                        distanceLabel: sorted.distanceOf?.call(shown[i]),
-                        onOffer: () => _offerTo(shown[i]),
-                      ),
+                      // List view: fade up one after another (as on the
+                      // Nearby workers screen); keyed by worker so live
+                      // updates don't replay it.
+                      if (all)
+                        EntranceAnimation(
+                          key: ValueKey('online-anim-${shown[i].id}'),
+                          type: EntranceAnimationType.fadeInSlideUp,
+                          delay: Duration(milliseconds: i < 10 ? i * 60 : 0),
+                          child: _ClusterWorkerTile(
+                            key: ValueKey('online-${shown[i].id}'),
+                            w: shown[i],
+                            distanceLabel: sorted.distanceOf?.call(shown[i]),
+                            onOffer: () => _offerTo(shown[i]),
+                          ),
+                        )
+                      else
+                        _ClusterWorkerTile(
+                          key: ValueKey('online-${shown[i].id}'),
+                          w: shown[i],
+                          distanceLabel: sorted.distanceOf?.call(shown[i]),
+                          onOffer: () => _offerTo(shown[i]),
+                        ),
                     ],
                   ],
                 ),
@@ -2446,11 +2464,19 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
                 height: 1,
                 color: isDark ? kBorder.withValues(alpha: 0.4) : Colors.grey.withValues(alpha: 0.12),
               ),
-              itemBuilder: (_, i) => _ClusterWorkerTile(
-                key: ValueKey('nearby-${list[i].id}'),
-                w: list[i],
-                distanceLabel: sorted.distanceOf?.call(list[i]),
-                onOffer: () => _offerTo(list[i]),
+              // Fade up one after another. Keyed by worker, so live updates
+              // don't replay it for rows already shown; rows reached by
+              // scrolling (past the first screen) come in without a wait.
+              itemBuilder: (_, i) => EntranceAnimation(
+                key: ValueKey('nearby-anim-${list[i].id}'),
+                type: EntranceAnimationType.fadeInSlideUp,
+                delay: Duration(milliseconds: i < 10 ? i * 60 : 0),
+                child: _ClusterWorkerTile(
+                  key: ValueKey('nearby-${list[i].id}'),
+                  w: list[i],
+                  distanceLabel: sorted.distanceOf?.call(list[i]),
+                  onOffer: () => _offerTo(list[i]),
+                ),
               ),
             ),
     );
@@ -2876,7 +2902,7 @@ class _WorkerMapSectionState extends State<_WorkerMapSection> {
             builder: (context) => _buildOnlineWorkersList(context),
           ),
         ],
-        // "List": every nearby worker, first thing in the section.
+        // "List": the same 5 nearest + See more, without the map.
         if (_viewMode == _WorkersViewMode.list)
           _buildOnlineWorkersList(context, all: true),
       ],
