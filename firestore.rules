@@ -1221,6 +1221,37 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ─── Work invoices (functions/src/invoices.ts) ───────────────
+    // Created and marked paid only by the backend. The worker may add a
+    // note while it's waiting for the host; the host may approve or
+    // dispute it (with a reason) before paying. Nothing else is writable.
+    match /invoices/{invoiceId} {
+      allow read: if isAuth() && (
+        resource.data.workerId == request.auth.uid ||
+        resource.data.hostId == request.auth.uid ||
+        isAdmin()
+      );
+      allow update: if isAuth() && (
+        (resource.data.workerId == request.auth.uid &&
+          resource.data.status in ['submitted', 'disputed'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workerNote']) &&
+          request.resource.data.workerNote is string &&
+          request.resource.data.workerNote.size() <= 500) ||
+        (resource.data.hostId == request.auth.uid &&
+          resource.data.status in ['submitted', 'approved', 'disputed'] &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'disputeReason', 'reviewedAt']) &&
+          request.resource.data.status in ['approved', 'disputed'] &&
+          request.resource.data.reviewedAt == request.time &&
+          (request.resource.data.status == 'approved' ||
+            (request.resource.data.disputeReason is string &&
+             request.resource.data.disputeReason.size() > 0 &&
+             request.resource.data.disputeReason.size() <= 1000))) ||
+        isAdmin()
+      );
+      allow create, delete: if isAdmin();
+    }
+
     // ─── Website contact form (giggre-website ContactForm.tsx) ──────
     // Visitors don't need to be signed in, so create is open — but only
     // with exactly the form's fields, sane lengths, a known topic and the

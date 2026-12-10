@@ -40,6 +40,8 @@ import 'package:provider/provider.dart';
 import '../../../../core/providers/current_user_provider.dart';
 import '../../../../core/services/gig_location_privacy.dart';
 import '../../../gig_shared/location_request_widgets.dart';
+import '../../../../core/services/invoice_service.dart';
+import '../../../gig_shared/invoice_widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Route step model + helpers (used by _fetchRoute)
@@ -750,6 +752,19 @@ class _WorkingUIState extends State<WorkingUI> {
       if (photo != null) ...DeliveryPhotoService.takenFields(DeliveryPhotoKind.dropoff),
     });
     if (photo != null) _uploadDeliveryPhoto(photo, DeliveryPhotoKind.dropoff);
+    // The backend issues the work invoice from this status change; show it
+    // (the sheet waits until it's ready) so the worker sees their proof.
+    if (mounted) _openInvoice();
+  }
+
+  void _openInvoice() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    showInvoiceSheet(
+      context,
+      invoiceId: InvoiceService.idFor(widget.gigCollection, _gig.id, uid),
+      viewerIsWorker: true,
+    );
   }
 
   // ── Delivery proof photos (pick-up → drop-off gigs only) ──────────────────
@@ -1340,6 +1355,32 @@ class _WorkingUIState extends State<WorkingUI> {
                                   : kStepLabels,
                             ),
                             const SizedBox(height: 16),
+
+                            // ── Work invoice (proof of work) once the gig is done.
+                            if (_step == GigStep.taskComplete ||
+                                _step == GigStep.payment ||
+                                _step == GigStep.completed) ...[
+                              SizedBox(
+                                width: double.infinity,
+                                height: 44,
+                                child: OutlinedButton.icon(
+                                  onPressed: _openInvoice,
+                                  icon: const Icon(Icons.receipt_long_rounded, size: 19),
+                                  label: const Text(
+                                    'View work invoice',
+                                    style: TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: kWorkerAccent.solid,
+                                    side: BorderSide(color: kWorkerAccent.solid),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
 
                             // ── Reopen payment code entry (worker backed out of
                             // it earlier). _paymentConfirmShown only ever flips

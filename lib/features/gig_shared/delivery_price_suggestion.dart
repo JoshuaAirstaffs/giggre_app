@@ -447,7 +447,12 @@ class _DeliveryPriceSuggestionState extends State<DeliveryPriceSuggestion> {
                       widget.onUse(s.mid);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Amount set to ${fmt(s.mid)}'),
+                          content: Text(
+                            'Amount set to ${fmt(s.mid)}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          // Same green as the app's other success messages.
+                          backgroundColor: Colors.green[700],
                           behavior: SnackBarBehavior.floating,
                           duration: const Duration(seconds: 2),
                         ),
