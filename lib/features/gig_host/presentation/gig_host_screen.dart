@@ -6,7 +6,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/dashboard_header_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -35,7 +34,7 @@ import '../../../core/utils/host_active_gig.dart';
 import 'widgets/notifications_sheet.dart';
 import 'widgets/gig_detail_sheet.dart';
 import 'widgets/host_gig_card.dart';
-import 'host_gigs_screen.dart';
+import '../../hire_posts/presentation/workers_for_hire_section.dart';
 import '../../../core/widgets/skill_icon.dart';
 import '../../../core/widgets/lazy_section.dart';
 import '../../../core/services/batch_reads.dart';
@@ -208,7 +207,6 @@ class _GigHostScreenState extends State<GigHostScreen> {
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -279,47 +277,12 @@ class _GigHostScreenState extends State<GigHostScreen> {
                   ),
                 ),
 
-                // ── Your Gigs ──────────────────────────────────
-                EntranceAnimation(
-                  key: ValueKey('your-gigs-${widget.animationGeneration}'),
-                  delay: const Duration(milliseconds: 80),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Your Gigs',
-                        style: TextStyle(
-                          color: onSurface,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => HostGigsScreen(uid: uid),
-                          ),
-                        ),
-                        child: Text(
-                          'See all',
-                          style: TextStyle(
-                            color: kGoldText,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                // ── Workers for hire (workers' "hire me" posts) ─────────
+                // The host's own gigs live in the My gigs tab; Active Gigs
+                // above already ends with its own 24 px gap.
                 LazySection(
-                  placeholderHeight: 240,
-                  builder: (_) => _GigPreviewList(
-                    uid: uid,
-                    animationGeneration: widget.animationGeneration,
-                  ),
+                  placeholderHeight: 320,
+                  builder: (_) => WorkersForHireSection(hostName: _userName),
                 ),
               ]),
             ),
@@ -982,7 +945,7 @@ class _GigTypeCard extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
 //  Active Gigs — the host's gigs currently underway (worker en route, on
-//  the job, wrapping up, or awaiting payout). Shown above "Your Gigs" so a
+//  the job, wrapping up, or awaiting payout). Shown near the top so a
 //  host with something in-flight sees it first. Renders nothing at all
 //  (no header either) once loaded if there's nothing active, so it never
 //  shows an empty state on top of the full list right below it.
@@ -1011,7 +974,7 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
       debugPrint('[_ActiveGigsSection] stream error: $e');
     }
 
-    // Same query shape as _GigPreviewList (hostId + orderBy only, no status
+    // Same query shape as the My gigs screen (hostId + orderBy only, no status
     // filter) so this doesn't need its own hostId+status composite index —
     // active-ness is filtered client-side in `_active` below instead.
     _quickSub = db
@@ -1143,168 +1106,6 @@ class _ActiveGigsSectionState extends State<_ActiveGigsSection> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _GigPreviewList extends StatefulWidget {
-  final String uid;
-  final int animationGeneration;
-  const _GigPreviewList({required this.uid, this.animationGeneration = 0});
-
-  @override
-  State<_GigPreviewList> createState() => _GigPreviewListState();
-}
-
-class _GigPreviewListState extends State<_GigPreviewList> {
-  List<Map<String, dynamic>> _quick = [], _open = [], _offered = [];
-  bool _loading = true;
-  StreamSubscription? _quickSub, _openSub, _offeredSub;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.uid.isEmpty) return;
-    final db = FirebaseFirestore.instance;
-    void onErr(Object e) {
-      if (FirebaseAuth.instance.currentUser == null) return;
-      debugPrint('[_GigPreviewList] stream error: $e');
-    }
-
-    _quickSub = db
-        .collection('quick_gigs')
-        .where('hostId', isEqualTo: widget.uid)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .listen(
-          (s) => setState(() {
-            _quick = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'quick';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
-        );
-
-    _openSub = db
-        .collection('open_gigs')
-        .where('hostId', isEqualTo: widget.uid)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .listen(
-          (s) => setState(() {
-            _open = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'open';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
-        );
-
-    _offeredSub = db
-        .collection('offered_gigs')
-        .where('hostId', isEqualTo: widget.uid)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .listen(
-          (s) => setState(() {
-            _offered = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'offered';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
-        );
-  }
-
-  @override
-  void dispose() {
-    _quickSub?.cancel();
-    _openSub?.cancel();
-    _offeredSub?.cancel();
-    super.dispose();
-  }
-
-  List<Map<String, dynamic>> get _latest {
-    final all = [..._quick, ..._open, ..._offered].where((d) {
-      final s = d['status'] as String? ?? '';
-      return s != 'cancelled' && s != 'completed';
-    }).toList();
-    all.sort((a, b) {
-      final aTs = a['createdAt'] as Timestamp?;
-      final bTs = b['createdAt'] as Timestamp?;
-      if (aTs == null || bTs == null) return 0;
-      return bTs.toDate().compareTo(aTs.toDate());
-    });
-    return all.take(5).toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const SkeletonCards(count: 3, padding: EdgeInsets.zero);
-    }
-
-    final preview = _latest;
-
-    if (preview.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: kAmber.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.inbox_outlined, color: kAmber, size: 30),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No gigs posted yet',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Use the post options above to create a gig.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: kSub, fontSize: 13),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: preview
-          .asMap()
-          .entries
-          .map(
-            (entry) => EntranceAnimation(
-              key: ValueKey(
-                'gig-preview-${entry.key}-${widget.animationGeneration}',
-              ),
-              type: EntranceAnimationType.fadeInSlideUp,
-              delay: Duration(milliseconds: entry.key * 40),
-              child: HostGigCard(data: entry.value, showActions: false),
-            ),
-          )
-          .toList(),
     );
   }
 }

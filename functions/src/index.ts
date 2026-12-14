@@ -1613,6 +1613,10 @@ export {
 export { grantDefaultSkillsOnSignup } from "./defaultSkills";
 export { cleanupDeliveryPhotos } from "./deliveryPhotos";
 
+// Hire Me posts: copies each post's host view total onto the post.
+// See functions/src/hirePosts.ts.
+export { onHirePostViewed } from "./hirePosts";
+
 // Exact-location requests (approx gig locations). See functions/src/locationRequests.ts.
 export {
   onQuickGigLocationRequested,
