@@ -1252,6 +1252,50 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
     }
 
+    // ─── Hire Me posts (lib/features/hire_posts/hire_post.dart) ──
+    // A worker's "I'm looking for work…" text posts. Doc ids are slots,
+    // `{uid}_{1..10}`, so a worker can keep at most 10 (the app also caps
+    // live ones at 3). Signed-in users can read them (hosts browse them);
+    // only the worker writes their own. Contact details in the message are
+    // blocked in the app.
+    function ownsHirePost(postId) {
+      return isAuth() && postId.matches(request.auth.uid + '_([1-9]|10)');
+    }
+
+    match /hire_posts/{postId} {
+      function validHirePost(d) {
+        return d.workerId == request.auth.uid &&
+          d.keys().hasOnly(['workerId', 'name', 'photoUrl', 'message',
+            'location', 'skills', 'status', 'createdAt', 'updatedAt',
+            'expiresAt']) &&
+          (!('skills' in d) || (d.skills is list && d.skills.size() <= 3)) &&
+          // The app caps it at 500 characters; emoji can take several
+          // units each, so the rule leaves room for them.
+          d.message is string && d.message.size() >= 20 &&
+          d.message.size() <= 1500 &&
+          d.location is latlng &&
+          d.status in ['active', 'paused'] &&
+          d.expiresAt is timestamp &&
+          d.expiresAt <= request.time + duration.value(15, 'd');
+      }
+      allow read: if isAuth();
+      allow create, update: if ownsHirePost(postId) &&
+        validHirePost(request.resource.data);
+      allow delete: if ownsHirePost(postId) || isAdmin();
+
+      // Views: one doc per host who saw the post (doc id = their uid), so
+      // each host counts once. A host may only add their own, once, to
+      // someone else's post; only the worker reads them (as a count) and
+      // can clear them when deleting the post.
+      match /views/{viewerId} {
+        allow create: if isUser(viewerId) && !ownsHirePost(postId) &&
+          request.resource.data.keys().hasOnly(['viewedAt']) &&
+          request.resource.data.viewedAt == request.time &&
+          exists(/databases/$(database)/documents/hire_posts/$(postId));
+        allow read, delete: if ownsHirePost(postId) || isAdmin();
+      }
+    }
+
     // ─── Website contact form (giggre-website ContactForm.tsx) ──────
     // Visitors don't need to be signed in, so create is open — but only
     // with exactly the form's fields, sane lengths, a known topic and the

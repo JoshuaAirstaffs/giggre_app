@@ -13,11 +13,17 @@ import '../../features/tutorial/widgets/tutorial_anchor.dart';
 import '../chat/home_chat.dart';
 import '../host/host_shell.dart';
 import '../../features/gig_worker/presentation/saved_screen.dart';
+import '../../features/hire_posts/presentation/my_hire_posts_screen.dart';
 import 'package:giggre_app/features/chat/message_requests.dart';
 import 'package:giggre_app/features/group_chat/group_chat_service.dart';
 
 const _kNavActive = Color(0xFF2B6FB5);
 const _kNavInactive = Color(0xFF9AA5B5);
+const _kFlatBarHeight = 64.0;
+// Raised Hire Me button — the worker's blue, as the host's Post Gig is gold.
+const _kHireStart = Color(0xFF3B82D6);
+const _kHireEnd = Color(0xFF1F5FA8);
+const _kHireLabel = Color(0xFF1F5FA8);
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Worker mode nav shell — Home / Browse / Saved / Chat / Profile.
@@ -235,12 +241,85 @@ class _WorkerShellState extends State<WorkerShell> {
       ),
     ];
 
-    return Scaffold(
-      body: IndexedStack(index: _index, children: tabs),
-      bottomNavigationBar: _WorkerBottomNavBar(
-        currentIndex: _index,
-        hasUnreadChat: _hasUnreadSupport || _hasUnreadGig || _hasUnreadGroup,
-        onTap: _selectTab,
+    final navBarHeight =
+        _kFlatBarHeight + MediaQuery.of(context).padding.bottom;
+    return Stack(
+      children: [
+        Scaffold(
+          body: IndexedStack(index: _index, children: tabs),
+          bottomNavigationBar: _WorkerBottomNavBar(
+            currentIndex: _index,
+            hasUnreadChat: _hasUnreadSupport || _hasUnreadGig || _hasUnreadGroup,
+            onTap: _selectTab,
+            onHireMeTap: _openHireMe,
+          ),
+        ),
+        // Raised Hire Me button, drawn here so it can sit above the bar
+        // unclipped (same as HostShell's Post Gig).
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: navBarHeight - 30,
+          child: Center(child: _HireMeButton(onTap: _openHireMe)),
+        ),
+      ],
+    );
+  }
+
+  void _openHireMe() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MyHirePostsScreen()),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Raised Hire Me button — the worker's "Hi host, you can hire me" post.
+// ─────────────────────────────────────────────────────────────────────────────
+class _HireMeButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _HireMeButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Hire me post',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 56,
+          height: 56,
+          padding: const EdgeInsets.all(4),
+          // Ring in the screen colour, so the button looks cut into the bar.
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Theme.of(context).scaffoldBackgroundColor,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [_kHireStart, _kHireEnd],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _kHireEnd.withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.campaign_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -268,11 +347,13 @@ class _WorkerBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final bool hasUnreadChat;
   final ValueChanged<int> onTap;
+  final VoidCallback onHireMeTap;
 
   const _WorkerBottomNavBar({
     required this.currentIndex,
     required this.hasUnreadChat,
     required this.onTap,
+    required this.onHireMeTap,
   });
 
   @override
@@ -287,61 +368,92 @@ class _WorkerBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: _kFlatBarHeight,
           child: Row(
-            children: List.generate(_kNavItems.length, (i) {
-              final item = _kNavItems[i];
-              final active = item.tab == currentIndex;
-              final color = active ? _kNavActive : _kNavInactive;
-              final showDot = item.tab == 2 && hasUnreadChat;
-
-              final tab = Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(item.icon, size: 22, color: color),
-                      if (showDot)
-                        Positioned(
-                          top: -2,
-                          right: -3,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFF5252),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: color,
-                    ),
-                  ),
-                ],
-              );
-
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(item.tab!),
-                  // The worker dashboard tutorial points here for
-                  // "Manage your skills" (Profile → My Toolchest).
-                  child: item.tab == 3
-                      ? TutorialAnchor(id: 'workerHome.profileTab', child: tab)
-                      : tab,
-                ),
-              );
-            }),
+            // Dashboard · Saved · [Hire Me] · Chat · Profile — two each side
+            // of the raised button.
+            children: [
+              for (final (i, item) in _kNavItems.indexed) ...[
+                if (i == 2) _hireMeSlot(),
+                _navTab(item),
+              ],
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  // The label under the raised button; this slot and the button above it
+  // act as one tap target.
+  Widget _hireMeSlot() => Expanded(
+    child: InkWell(
+      onTap: onHireMeTap,
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          SizedBox(height: 36),
+          Text(
+            'Hire Me',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: _kHireLabel,
+            ),
+          ),
+          SizedBox(height: 4),
+        ],
+      ),
+    ),
+  );
+
+  Widget _navTab(_NavItem item) {
+    final active = item.tab == currentIndex;
+    final color = active ? _kNavActive : _kNavInactive;
+    final showDot = item.tab == 2 && hasUnreadChat;
+
+    final tab = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(item.icon, size: 22, color: color),
+            if (showDot)
+              Positioned(
+                top: -2,
+                right: -3,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFF5252),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          item.label,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            color: color,
+          ),
+        ),
+      ],
+    );
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => onTap(item.tab!),
+        // The worker dashboard tutorial points here for
+        // "Manage your skills" (Profile → My Toolchest).
+        child: item.tab == 3
+            ? TutorialAnchor(id: 'workerHome.profileTab', child: tab)
+            : tab,
       ),
     );
   }

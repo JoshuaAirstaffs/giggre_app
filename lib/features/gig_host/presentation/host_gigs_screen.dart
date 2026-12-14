@@ -29,9 +29,13 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
   String _statusFilter = 'all';
   List<Map<String, dynamic>> _quick = [], _open = [], _offered = [];
   bool _loading = true;
+  // Streams that have delivered their first snapshot (or failed). The
+  // skeleton stays until all three are in, so the list doesn't jump as the
+  // other two gig types land a moment later.
+  final Set<String> _ready = {};
   StreamSubscription? _quickSub, _openSub, _offeredSub;
 
-  static const _pageSize = 5;
+  static const _pageSize = 10;
   int _visibleCount = _pageSize;
 
   static const _activeStatuses = [
@@ -46,7 +50,25 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
     'working',
     'task_complete',
     'payment',
+    'assigned',
+    'cancellation_requested',
   ];
+
+  // Posted and still waiting for someone: quick gigs scan, open gigs take
+  // applications, offered gigs wait on the invited worker.
+  static const _lookingStatuses = [
+    'scanning',
+    'open',
+    'offered',
+    'pending',
+    'ringing',
+    'calling',
+  ];
+
+  void _markReady(String key) {
+    _ready.add(key);
+    if (_ready.length >= 3) _loading = false;
+  }
 
   @override
   void initState() {
@@ -57,11 +79,11 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
     }
     final db = FirebaseFirestore.instance;
 
-    void onErr(Object e) {
+    void Function(Object) onErr(String key) => (Object e) {
       if (FirebaseAuth.instance.currentUser == null) return;
-      debugPrint('[HostGigsScreen] stream error: $e');
-      if (mounted) setState(() => _loading = false);
-    }
+      debugPrint('[HostGigsScreen] $key stream error: $e');
+      if (mounted) setState(() => _markReady(key));
+    };
 
     _quickSub = db
         .collection('quick_gigs')
@@ -69,16 +91,19 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .listen(
-          (s) => setState(() {
-            _quick = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'quick';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
+          (s) {
+            if (!mounted) return;
+            setState(() {
+              _quick = s.docs.map((d) {
+                final m = Map<String, dynamic>.from(d.data());
+                m['gigType'] = m['gigType'] ?? 'quick';
+                m['docId'] = d.id;
+                return m;
+              }).toList();
+              _markReady('quick');
+            });
+          },
+          onError: onErr('quick'),
         );
 
     _openSub = db
@@ -87,16 +112,19 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .listen(
-          (s) => setState(() {
-            _open = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'open';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
+          (s) {
+            if (!mounted) return;
+            setState(() {
+              _open = s.docs.map((d) {
+                final m = Map<String, dynamic>.from(d.data());
+                m['gigType'] = m['gigType'] ?? 'open';
+                m['docId'] = d.id;
+                return m;
+              }).toList();
+              _markReady('open');
+            });
+          },
+          onError: onErr('open'),
         );
 
     _offeredSub = db
@@ -105,16 +133,19 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .listen(
-          (s) => setState(() {
-            _offered = s.docs.map((d) {
-              final m = Map<String, dynamic>.from(d.data());
-              m['gigType'] = m['gigType'] ?? 'offered';
-              m['docId'] = d.id;
-              return m;
-            }).toList();
-            _loading = false;
-          }),
-          onError: onErr,
+          (s) {
+            if (!mounted) return;
+            setState(() {
+              _offered = s.docs.map((d) {
+                final m = Map<String, dynamic>.from(d.data());
+                m['gigType'] = m['gigType'] ?? 'offered';
+                m['docId'] = d.id;
+                return m;
+              }).toList();
+              _markReady('offered');
+            });
+          },
+          onError: onErr('offered'),
         );
   }
 
@@ -148,6 +179,10 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
       all = all
           .where((d) => _activeStatuses.contains(d['status'] as String? ?? ''))
           .toList();
+    } else if (_statusFilter == 'looking') {
+      all = all
+          .where((d) => _lookingStatuses.contains(d['status'] as String? ?? ''))
+          .toList();
     } else {
       all = all
           .where((d) => (d['status'] as String? ?? '') == _statusFilter)
@@ -157,11 +192,16 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
     all.sort((a, b) {
       final aTs = a['createdAt'] as Timestamp?;
       final bTs = b['createdAt'] as Timestamp?;
-      if (aTs == null || bTs == null) return 0;
-      return bTs.toDate().compareTo(aTs.toDate());
+      if (aTs == null && bTs == null) return 0;
+      if (aTs == null) return -1;
+      if (bTs == null) return 1;
+      return bTs.compareTo(aTs);
     });
     return all;
   }
+
+  bool get _hasAnyGigs =>
+      _quick.isNotEmpty || _open.isNotEmpty || _offered.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +271,7 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
                           items: const [
                             ('all', 'All Statuses'),
                             ('active', 'Active'),
-                            ('scanning', 'Looking for a Worker'),
+                            ('looking', 'Looking for a Worker'),
                             ('no_worker', 'No Worker'),
                             ('completed', 'Completed'),
                             ('cancelled', 'Cancelled'),
@@ -253,6 +293,12 @@ class _HostGigsScreenState extends State<HostGigsScreen> {
                       ? _EmptyGigsPlaceholder(
                           typeFilter: _typeFilter,
                           statusFilter: _statusFilter,
+                          hasAnyGigs: _hasAnyGigs,
+                          onClearFilters: () => setState(() {
+                            _typeFilter = 'all';
+                            _statusFilter = 'all';
+                            _visibleCount = _pageSize;
+                          }),
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -316,12 +362,11 @@ class _StatsRowState extends State<_StatsRow> {
   List<Map> _quick = [], _open = [], _offered = [];
   StreamSubscription? _quickSub, _openSub, _offeredSub;
 
-  static bool _isActive(Map d) {
-    final s = d['status'] as String? ?? '';
-    if (s == 'completed' || s == 'cancelled' || s.isEmpty) return false;
-    final assignedWorker = d['assignedWorkerId'] as String?;
-    return assignedWorker != null && assignedWorker.isNotEmpty;
-  }
+  // Same rule as the "Active" filter below, so the number on the card
+  // matches what the filter lists (multi-worker gigs have no single
+  // assignedWorkerId, so status is the reliable signal).
+  static bool _isActive(Map d) => _HostGigsScreenState._activeStatuses
+      .contains(d['status'] as String? ?? '');
 
   void _recompute() {
     final all = [..._quick, ..._open, ..._offered];
@@ -494,16 +539,40 @@ class GigDropdown extends StatelessWidget {
 class _EmptyGigsPlaceholder extends StatelessWidget {
   final String typeFilter;
   final String statusFilter;
+  final bool hasAnyGigs;
+  final VoidCallback onClearFilters;
   const _EmptyGigsPlaceholder({
     required this.typeFilter,
     required this.statusFilter,
+    required this.hasAnyGigs,
+    required this.onClearFilters,
   });
+
+  static const _typeLabels = {
+    'quick': 'quick',
+    'open': 'open',
+    'offered': 'offered',
+  };
+  static const _statusLabels = {
+    'active': 'active',
+    'looking': 'waiting',
+    'no_worker': 'unfilled',
+    'completed': 'completed',
+    'cancelled': 'cancelled',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final typeLabel = typeFilter == 'all' ? '' : '$typeFilter ';
-    final statusLabel = statusFilter == 'all' ? '' : '$statusFilter ';
-    final label = '$statusLabel${typeLabel}gigs';
+    final filtered = typeFilter != 'all' || statusFilter != 'all';
+    final words = [
+      if (statusFilter != 'all') _statusLabels[statusFilter] ?? statusFilter,
+      if (typeFilter != 'all') _typeLabels[typeFilter] ?? typeFilter,
+      'gigs',
+    ].join(' ');
+    final title = !hasAnyGigs ? 'No gigs yet' : 'No $words';
+    final body = !hasAnyGigs
+        ? 'Gigs you post will show up here.'
+        : 'Try a different filter.';
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(40),
@@ -521,7 +590,8 @@ class _EmptyGigsPlaceholder extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'No $label found',
+              title,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 15,
@@ -530,10 +600,23 @@ class _EmptyGigsPlaceholder extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Try adjusting your filters.',
+              body,
               textAlign: TextAlign.center,
               style: TextStyle(color: kSub, fontSize: 13),
             ),
+            if (hasAnyGigs && filtered) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onClearFilters,
+                child: const Text(
+                  'Clear filters',
+                  style: TextStyle(
+                    color: kAmber,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
