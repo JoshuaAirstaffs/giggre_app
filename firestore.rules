@@ -1267,7 +1267,7 @@ service cloud.firestore {
         return d.workerId == request.auth.uid &&
           d.keys().hasOnly(['workerId', 'name', 'photoUrl', 'message',
             'location', 'skills', 'status', 'createdAt', 'updatedAt',
-            'expiresAt']) &&
+            'expiresAt', 'viewCount']) &&
           (!('skills' in d) || (d.skills is list && d.skills.size() <= 3)) &&
           // The app caps it at 500 characters; emoji can take several
           // units each, so the rule leaves room for them.
@@ -1279,8 +1279,15 @@ service cloud.firestore {
           d.expiresAt <= request.time + duration.value(15, 'd');
       }
       allow read: if isAuth();
-      allow create, update: if ownsHirePost(postId) &&
-        validHirePost(request.resource.data);
+      // viewCount is server-owned (functions/src/hirePosts.ts): a new post
+      // can't bring one, and an edit must leave it as it is.
+      allow create: if ownsHirePost(postId) &&
+        validHirePost(request.resource.data) &&
+        !('viewCount' in request.resource.data);
+      allow update: if ownsHirePost(postId) &&
+        validHirePost(request.resource.data) &&
+        request.resource.data.get('viewCount', null) ==
+          resource.data.get('viewCount', null);
       allow delete: if ownsHirePost(postId) || isAdmin();
 
       // Views: one doc per host who saw the post (doc id = their uid), so

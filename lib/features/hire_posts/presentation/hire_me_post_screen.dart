@@ -102,7 +102,8 @@ class _HireMePostScreenState extends State<HireMePostScreen> {
           for (final s in (post['skills'] as List? ?? const [])) s.toString(),
         };
         _skills.addAll(_savedSkills);
-        _views = await hirePostViewCount(_postId!);
+        // Kept on the post by functions/src/hirePosts.ts.
+        _views = (post['viewCount'] as num?)?.toInt() ?? 0;
         _ctrl.text = _savedText;
       }
     } catch (e) {

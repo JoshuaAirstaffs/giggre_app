@@ -16,8 +16,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 //     status     'active' | 'paused'
 //     createdAt, updatedAt, expiresAt (posted/edited + kHirePostDays)
 //
+//     viewCount  int, server-kept total of views (functions/src/hirePosts.ts)
+//                shown on host cards and in My posts
+//
 //     views/{hostUid} { viewedAt }   one per host who saw it (on screen
-//                                    ~1 s) — the worker sees the count
+//                                    ~1 s); only the worker can read these
 //   }
 //
 // Live = status 'active' and not expired. Rules: firestore.rules →
@@ -99,15 +102,6 @@ void recordHirePostView(String postId, String ownerUid, String viewerUid) {
       .doc(viewerUid)
       .set({'viewedAt': FieldValue.serverTimestamp()})
       .catchError((_) {});
-}
-
-/// How many hosts have seen a post; null if it can't be read.
-Future<int?> hirePostViewCount(String postId) async {
-  try {
-    return (await hirePostViewsRef(postId).count().get()).count;
-  } catch (_) {
-    return null;
-  }
 }
 
 /// Deletes the post and its views (best effort for the views).

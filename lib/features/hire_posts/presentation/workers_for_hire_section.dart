@@ -40,6 +40,8 @@ class _HirePostView {
   final List<String> skills;
   final DateTime? postedAt;
   final double? distanceM;
+  /// Hosts who've seen it (server-kept, functions/src/hirePosts.ts).
+  final int views;
   const _HirePostView({
     required this.postId,
     required this.workerId,
@@ -49,6 +51,7 @@ class _HirePostView {
     this.skills = const [],
     this.postedAt,
     this.distanceM,
+    this.views = 0,
   });
 }
 
@@ -89,6 +92,7 @@ List<_HirePostView> _nearbyPosts(
         postedAt:
             ((data['updatedAt'] ?? data['createdAt']) as Timestamp?)?.toDate(),
         distanceM: dist,
+        views: (data['viewCount'] as num?)?.toInt() ?? 0,
       ),
     );
   }
@@ -537,19 +541,9 @@ class _HirePostCard extends StatelessWidget {
     required this.onProfile,
   });
 
-  /// "Posted today", "Posted yesterday", "Posted Dec 9" (year added when
-  /// it isn't this year).
-  static String _postedLabel(DateTime? t) {
-    if (t == null) return '';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(t.year, t.month, t.day);
-    final diff = today.difference(day).inDays;
-    if (diff <= 0) return 'Posted today';
-    if (diff == 1) return 'Posted yesterday';
-    final fmt = t.year == now.year ? DateFormat('MMM d') : DateFormat('MMM d, y');
-    return 'Posted ${fmt.format(t)}';
-  }
+  /// The date it was last posted or edited, e.g. "Dec 11, 2026".
+  static String _postedLabel(DateTime? t) =>
+      t == null ? '' : DateFormat('MMM d, y').format(t);
 
   @override
   Widget build(BuildContext context) {
@@ -668,6 +662,43 @@ class _HirePostCard extends StatelessWidget {
                                       ),
                                     ),
                                   ],
+                                  if (post.views > 0)
+                                    Semantics(
+                                      label:
+                                          'Seen by ${post.views} ${post.views == 1 ? 'host' : 'hosts'}',
+                                      excludeSemantics: true,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                ),
+                                            child: Text(
+                                              '·',
+                                              style: TextStyle(
+                                                color: mutedColor,
+                                                fontSize: 12.5,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            '${post.views}',
+                                            style: TextStyle(
+                                              color: mutedColor,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Icon(
+                                            Icons.visibility_outlined,
+                                            size: 14,
+                                            color: mutedColor,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                 ],
                               ),
                             ],

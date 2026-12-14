@@ -284,7 +284,7 @@ class _HireMeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Hire me post',
+      label: 'My posts',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -314,7 +314,7 @@ class _HireMeButton extends StatelessWidget {
               ],
             ),
             child: const Icon(
-              Icons.campaign_rounded,
+              Icons.edit_square,
               color: Colors.white,
               size: 24,
             ),
@@ -394,7 +394,7 @@ class _WorkerBottomNavBar extends StatelessWidget {
         children: [
           SizedBox(height: 36),
           Text(
-            'Hire Me',
+            'Post',
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,

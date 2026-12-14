@@ -163,7 +163,7 @@ class _Empty extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.campaign_rounded,
+                Icons.edit_square,
                 color: blueText(context),
                 size: 30,
               ),
@@ -224,16 +224,6 @@ class _MyPostCard extends StatefulWidget {
 }
 
 class _MyPostCardState extends State<_MyPostCard> {
-  late Future<int?> _views = hirePostViewCount(widget.postId);
-
-  @override
-  void didUpdateWidget(_MyPostCard old) {
-    super.didUpdateWidget(old);
-    if (old.postId != widget.postId) {
-      _views = hirePostViewCount(widget.postId);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
@@ -359,15 +349,14 @@ class _MyPostCardState extends State<_MyPostCard> {
                 children: [
                   if (posted != null)
                     Text(
-                      'Posted ${DateFormat('MMM d').format(posted)}',
+                      DateFormat('MMM d, y').format(posted),
                       style: TextStyle(color: mutedColor, fontSize: 12),
                     ),
                   const Spacer(),
-                  FutureBuilder<int?>(
-                    future: _views,
-                    builder: (_, v) {
-                      final n = v.data;
-                      if (n == null) return const SizedBox.shrink();
+                  Builder(
+                    builder: (_) {
+                      // Kept on the post by functions/src/hirePosts.ts.
+                      final n = (d['viewCount'] as num?)?.toInt() ?? 0;
                       return Semantics(
                         label: 'Seen by $n ${n == 1 ? 'host' : 'hosts'}',
                         excludeSemantics: true,
