@@ -655,7 +655,7 @@ class _HostGigCardState extends State<HostGigCard> {
     final currencyCode = (data['currencyCode'] as String?) ?? 'USD';
     final pay = payType == 'hourly' && hourlyRate != null
         ? '${CurrencyFormatter.format(hourlyRate, currencyCode)}/hr'
-        : '${CurrencyFormatter.format((data['budget'] as num?)?.toDouble() ?? 0, currencyCode)}/day';
+        : '${CurrencyFormatter.format((data['budget'] as num?)?.toDouble() ?? 0, currencyCode)}';
     final category = _categoryText(gigType, data);
     final createdAt = data['createdAt'] != null
         ? (data['createdAt'] as Timestamp).toDate()

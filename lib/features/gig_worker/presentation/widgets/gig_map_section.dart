@@ -2491,13 +2491,13 @@ class _GigMapSectionState extends State<GigMapSection> {
     return _fmtDistance(meters);
   }
 
-  // "$X/hr" for hourly gigs (the rate), "$X/day" for flat gigs (the total)
+  // "$X/hr" for hourly gigs (the rate), plain "$X" for flat gigs (the total)
   // — same distinction as the PAY cell in the gig detail sheet.
   String _salaryLabel(GigMarkerData gig) {
     if (gig.payType == 'hourly' && gig.hourlyRate != null) {
       return '${CurrencyFormatter.pay(gig.hourlyRate!, gig.currencyCode)}/hr';
     }
-    return '${CurrencyFormatter.pay(gig.budget, gig.currencyCode)}/day';
+    return CurrencyFormatter.pay(gig.budget, gig.currencyCode);
   }
 
   late final CurrentUserProvider _userProvider;
@@ -6641,8 +6641,9 @@ class _GigListCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
+                              if (gig.payType == 'hourly')
                               TextSpan(
-                                text: gig.payType == 'hourly' ? '/hr' : '/day',
+                                text: '/hr',
                                 style: TextStyle(
                                   color: kSub,
                                   fontSize: 10.5,

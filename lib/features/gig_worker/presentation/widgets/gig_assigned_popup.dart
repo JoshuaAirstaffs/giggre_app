@@ -27,14 +27,13 @@ class GigAssignedDialog extends StatelessWidget {
     }
   }
 
-  // Hourly gigs show the per-hour rate; flat gigs show the flat amount as
-  // a per-day figure — matches the "/hr" vs "/day" convention used
-  // everywhere else pay is displayed in the app.
+  // Hourly gigs show the per-hour rate with "/hr"; flat gigs show the job
+  // total with no unit.
   String get _payLabel {
     if (gig.payType == 'hourly' && gig.hourlyRate != null) {
       return '${CurrencyFormatter.pay(gig.hourlyRate!, gig.currencyCode)}/hr${CurrencyFormatter.origSuffix(gig.hourlyRate!, gig.currencyCode)}';
     }
-    return '${CurrencyFormatter.pay(gig.budget, gig.currencyCode)}/day${CurrencyFormatter.origSuffix(gig.budget, gig.currencyCode)}';
+    return '${CurrencyFormatter.pay(gig.budget, gig.currencyCode)}${CurrencyFormatter.origSuffix(gig.budget, gig.currencyCode)}';
   }
 
   @override

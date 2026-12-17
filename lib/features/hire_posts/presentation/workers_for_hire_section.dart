@@ -29,7 +29,11 @@ import 'hire_post_filters.dart';
 //  opens the Offered gig form with the worker picked; Message opens chat.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const int _kInlinePosts = 3;
+// Infinite scroll, same as the worker gig list: render a page at a time and
+// add the next page when the card [_kLoadAheadFromEnd] from the end of the
+// current batch scrolls into view, so it's laid out before the user gets there.
+const int _kHirePageSize = 10;
+const int _kLoadAheadFromEnd = 3;
 
 class _HirePostView {
   final String postId;
@@ -148,14 +152,14 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
   final _myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
       _hirePostsQuery().snapshots();
-  // Shared with the See more screen, so filters carry over both ways.
   final _filters = ValueNotifier<HireFilters>(const HireFilters());
+  int _visibleCount = _kHirePageSize;
 
   @override
   void initState() {
     super.initState();
     DistanceUnits.region.addListener(_rebuild);
-    _filters.addListener(_rebuild);
+    _filters.addListener(_onFiltersChanged);
     DistanceUnits.ensure(context);
   }
 
@@ -168,6 +172,28 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
 
   void _rebuild() {
     if (mounted) setState(() {});
+  }
+
+  void _onFiltersChanged() {
+    if (mounted) setState(() => _visibleCount = _kHirePageSize);
+  }
+
+  Widget _loadMoreTrigger({
+    required int index,
+    required bool hasMore,
+    required Widget child,
+  }) {
+    if (!hasMore || index != _visibleCount - _kLoadAheadFromEnd) return child;
+    final threshold = _visibleCount;
+    return VisibilityDetector(
+      key: ValueKey('hire-posts-load-more-$threshold'),
+      onVisibilityChanged: (info) {
+        if (!mounted || info.visibleFraction <= 0) return;
+        if (_visibleCount != threshold) return;
+        setState(() => _visibleCount += _kHirePageSize);
+      },
+      child: child,
+    );
   }
 
   List<_HirePostView> _nearby(QuerySnapshot<Map<String, dynamic>>? snap) {
@@ -236,18 +262,6 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
     onProfile: () => _profile(p),
   );
 
-  void _seeAll() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _AllHirePostsScreen(
-          filters: _filters,
-          nearby: _nearby,
-          card: _card,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
@@ -258,7 +272,8 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
         final nearby = _nearby(snap.hasError ? null : snap.data);
         final f = _filters.value;
         final posts = _applyFilters(nearby, f);
-        final shown = posts.take(_kInlinePosts).toList();
+        final shown = posts.take(_visibleCount).toList();
+        final hasMore = _visibleCount < posts.length;
         final range = DistanceUnits.formatKmRounded(
           DistanceUnits.toKm(f.range.toDouble()),
         );
@@ -307,127 +322,10 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
             else ...[
               for (final (i, p) in shown.indexed) ...[
                 if (i > 0) const SizedBox(height: 12),
-                _card(p),
+                _loadMoreTrigger(index: i, hasMore: hasMore, child: _card(p)),
               ],
-              if (posts.length > _kInlinePosts)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Center(
-                    child: TextButton(
-                      onPressed: _seeAll,
-                      child: Text(
-                        'See all ${posts.length} posts',
-                        style: TextStyle(
-                          color: kGoldText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ],
-        );
-      },
-    );
-  }
-}
-
-/// Full list behind "See all": live, with the same filters as the section.
-class _AllHirePostsScreen extends StatefulWidget {
-  final ValueNotifier<HireFilters> filters;
-  final List<_HirePostView> Function(QuerySnapshot<Map<String, dynamic>>?)
-  nearby;
-  final _HirePostCard Function(_HirePostView) card;
-  const _AllHirePostsScreen({
-    required this.filters,
-    required this.nearby,
-    required this.card,
-  });
-
-  @override
-  State<_AllHirePostsScreen> createState() => _AllHirePostsScreenState();
-}
-
-class _AllHirePostsScreenState extends State<_AllHirePostsScreen> {
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
-      _hirePostsQuery().snapshots();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.filters.addListener(_rebuild);
-  }
-
-  @override
-  void dispose() {
-    widget.filters.removeListener(_rebuild);
-    super.dispose();
-  }
-
-  void _rebuild() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _stream,
-      builder: (context, snap) {
-        final nearby = widget.nearby(snap.hasError ? null : snap.data);
-        final f = widget.filters.value;
-        final posts = _applyFilters(nearby, f);
-        return Scaffold(
-          appBar: AppBar(
-            titleSpacing: 0,
-            title: const Text(
-              'Workers for hire',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            actions: [
-              if (nearby.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Center(
-                    child: HireFilterButton(
-                      filters: f,
-                      onTap: () async {
-                        final next = await showHireFiltersSheet(
-                          context,
-                          current: f,
-                          skills: _skillsOf(nearby),
-                        );
-                        if (next != null) widget.filters.value = next;
-                      },
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          body: !snap.hasData && !snap.hasError
-              ? const Center(child: CircularProgressIndicator())
-              : posts.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: _HireEmptyCard(
-                      message: nearby.isEmpty
-                          ? 'No workers have posted near you yet.'
-                          : 'No posts match your filters.',
-                      onClear: nearby.isNotEmpty && f.narrows
-                          ? () => widget.filters.value = const HireFilters()
-                          : null,
-                    ),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  itemCount: posts.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => widget.card(posts[i]),
-                ),
         );
       },
     );

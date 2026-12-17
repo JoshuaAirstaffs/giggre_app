@@ -37,6 +37,7 @@ import 'widgets/host_gig_card.dart';
 import '../../hire_posts/presentation/workers_for_hire_section.dart';
 import '../../../core/widgets/skill_icon.dart';
 import '../../../core/widgets/lazy_section.dart';
+import '../../../core/widgets/scroll_to_top_button.dart';
 import '../../../core/services/batch_reads.dart';
 
 class GigHostScreen extends StatefulWidget {
@@ -106,7 +107,24 @@ class _GigHostScreenState extends State<GigHostScreen> {
     _openGigsSub?.cancel();
     _openCounts.dispose();
     _headerSolid.dispose();
+    _showScrollToTop.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  // "Back to top" button, shown once the host has scrolled about a screen
+  // down (e.g. deep into the Workers for hire posts).
+  final _scrollController = ScrollController();
+  final _showScrollToTop = ValueNotifier<bool>(false);
+  static const double _kScrollToTopThreshold = 800;
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   // The header band scrolls away; its title row (home, bell, templates,
@@ -215,12 +233,15 @@ class _GigHostScreenState extends State<GigHostScreen> {
           if (n.depth == 0) {
             final solid = n.metrics.pixels > 6;
             if (solid != _headerSolid.value) _headerSolid.value = solid;
+            final show = n.metrics.pixels > _kScrollToTopThreshold;
+            if (show != _showScrollToTop.value) _showScrollToTop.value = show;
           }
           return false;
         },
         child: Stack(
           children: [
       CustomScrollView(
+        controller: _scrollController,
         slivers: [
           // ── Gold header band + overlapping stat cards ──────────
           SliverToBoxAdapter(
@@ -298,6 +319,16 @@ class _GigHostScreenState extends State<GigHostScreen> {
                 valueListenable: _headerSolid,
                 builder: (context, solid, _) =>
                     _headerPart(DashboardHeaderPart.bar, solid: solid),
+              ),
+            ),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: ScrollToTopButton(
+                visible: _showScrollToTop,
+                onPressed: _scrollToTop,
+                color: kGold,
+                iconColor: const Color(0xFF1A1206),
               ),
             ),
           ],
