@@ -20,6 +20,7 @@ import '../../../core/services/earnings_service.dart';
 import '../../../core/utils/cancellation_request.dart';
 import '../../../core/utils/worker_active_gig.dart';
 import '../../../core/utils/gig_route.dart';
+import '../../../core/utils/delivery_stops.dart';
 import '../../gig_host/services/quick_gig_matching_service.dart';
 import '../../tutorial/controller/tutorial_controller.dart';
 import '../../tutorial/flows/gig_worker_home_flow.dart';
@@ -29,6 +30,7 @@ import 'widgets/gig_map_section.dart';
 import 'widgets/worker_header.dart';
 import 'widgets/worker_notifications_sheet.dart';
 import 'widgets/working_ui.dart';
+import 'widgets/delivery_job_screen.dart';
 import 'widgets/offered_gig_offer_card.dart';
 import 'widgets/gig_assigned_popup.dart'; // exports GigAssignedDialog
 import 'widgets/pending_cancellation_card.dart';
@@ -468,6 +470,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+              drops: parseDrops(data),
               assignedWorkerId: uid,
               hostId: data['hostId'] as String? ?? '',
               workerSlots: (data['workerSlots'] as num?)?.toInt() ?? 1,
@@ -512,6 +515,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+              drops: parseDrops(data),
               assignedWorkerId: uid,
               hostId: data['hostId'] as String? ?? '',
               workerSlots: (data['workerSlots'] as num?)?.toInt() ?? 1,
@@ -555,6 +559,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               petInfo: PetInfo.fromData(data),
               routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+              drops: parseDrops(data),
               assignedWorkerId: uid,
               experienceLevel: data['experienceLevel'] as String? ?? '',
               requiredSkills: data['skillRequired'] != null
@@ -616,6 +621,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
               petInfo: PetInfo.fromData(gigData),
               routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
               dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
+              drops: parseDrops(gigData),
               assignedWorkerId: uid,
               hostId:
                   slot['hostId'] as String? ??
@@ -687,6 +693,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                 petInfo: PetInfo.fromData(data),
                 routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
                 dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+              drops: parseDrops(data),
                 assignedWorkerId: uid,
                 experienceLevel: data['experienceLevel'] as String? ?? '',
                 requiredSkills: data['skillRequired'] != null
@@ -761,6 +768,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                   petInfo: PetInfo.fromData(gigData),
                   routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
                   dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
+                drops: parseDrops(gigData),
                   assignedWorkerId: uid,
                   experienceLevel: gigData['experienceLevel'] as String? ?? '',
                   requiredSkills: gigData['skillRequired'] != null
@@ -835,6 +843,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                   petInfo: PetInfo.fromData(data),
                   routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
                   dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+              drops: parseDrops(data),
                   assignedWorkerId: uid,
                   hostId: data['hostId'] as String? ?? '',
                   scheduledDate: (data['scheduledDate'] as Timestamp?)
@@ -920,6 +929,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
         petInfo: PetInfo.fromData(gigData),
         routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
         dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
+        drops: parseDrops(gigData),
         assignedWorkerId: FirebaseAuth.instance.currentUser?.uid,
         hostId: slot['hostId'] as String? ?? gigData['hostId'] as String? ?? '',
         scheduledDate: (gigData['scheduledDate'] as Timestamp?)?.toDate(),
@@ -977,46 +987,60 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
 
     setState(() => _workingUIRouteActive = true);
 
+    Future<void> handleComplete() async {
+      await onComplete();
+      if (mounted) {
+        setState(() => _workingUIRouteActive = false);
+        Navigator.of(context).maybePop();
+      }
+    }
+
+    Future<void> handleCancel() async {
+      await onCancel();
+      if (mounted) {
+        setState(() => _workingUIRouteActive = false);
+        Navigator.of(context).maybePop();
+      }
+    }
+
+    void handleCancellationRequested() {
+      if (mounted) {
+        // Clear the active-gig field too, not just the route flag —
+        // otherwise it's still non-null once the route pops, and
+        // build() immediately re-shows an inline WorkingUI/DeliveryJobScreen
+        // for the same gig instead of landing on the dashboard.
+        setState(() {
+          _workingUIRouteActive = false;
+          if (collection == 'quick_gigs') {
+            _activeQuickGig = null;
+          } else if (collection == 'open_gigs') {
+            _activeOpenGig = null;
+          } else {
+            _activeOfferedGig = null;
+          }
+        });
+        Navigator.of(context).maybePop();
+      }
+    }
+
     Navigator.of(context)
         .push(
           MaterialPageRoute(
-            builder: (_) => WorkingUI(
-              gig: gig,
-              gigCollection: collection,
-              onComplete: () async {
-                await onComplete();
-                if (mounted) {
-                  setState(() => _workingUIRouteActive = false);
-                  Navigator.of(context).maybePop();
-                }
-              },
-              onCancel: () async {
-                await onCancel();
-                if (mounted) {
-                  setState(() => _workingUIRouteActive = false);
-                  Navigator.of(context).maybePop();
-                }
-              },
-              onCancellationRequested: () {
-                if (mounted) {
-                  // Clear the active-gig field too, not just the route flag —
-                  // otherwise it's still non-null once the route pops, and
-                  // build() immediately re-shows an inline WorkingUI for the
-                  // same gig instead of landing on the dashboard.
-                  setState(() {
-                    _workingUIRouteActive = false;
-                    if (collection == 'quick_gigs') {
-                      _activeQuickGig = null;
-                    } else if (collection == 'open_gigs') {
-                      _activeOpenGig = null;
-                    } else {
-                      _activeOfferedGig = null;
-                    }
-                  });
-                  Navigator.of(context).maybePop();
-                }
-              },
-            ),
+            builder: (_) => gig.isMultiStopDelivery
+                ? DeliveryJobScreen(
+                    gig: gig,
+                    gigCollection: collection,
+                    onComplete: handleComplete,
+                    onCancel: handleCancel,
+                    onCancellationRequested: handleCancellationRequested,
+                  )
+                : WorkingUI(
+                    gig: gig,
+                    gigCollection: collection,
+                    onComplete: handleComplete,
+                    onCancel: handleCancel,
+                    onCancellationRequested: handleCancellationRequested,
+                  ),
           ),
         )
         .then((_) {
@@ -1183,6 +1207,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
             petInfo: PetInfo.fromData(data),
             routeDistanceKm: GigDropoff.fromData(data)?.distanceKm,
             dropoffPlace: GigDropoff.fromData(data)?.place ?? const {},
+            drops: parseDrops(data),
             assignedWorkerId: uid,
             hostId: data['hostId'] as String? ?? '',
             scheduledDate: (data['scheduledDate'] as Timestamp?)?.toDate(),
@@ -1250,6 +1275,7 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                 petInfo: PetInfo.fromData(gigData),
                 routeDistanceKm: GigDropoff.fromData(gigData)?.distanceKm,
                 dropoffPlace: GigDropoff.fromData(gigData)?.place ?? const {},
+                drops: parseDrops(gigData),
                 assignedWorkerId: uid,
                 hostId:
                     slot['hostId'] as String? ??
@@ -1926,32 +1952,59 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
       body: (_loading || _awaitingActiveGigRestore)
           ? const SkeletonDashboard()
           : !_workingUIRouteActive && _activeQuickGig != null
-          ? WorkingUI(
-              gig: _activeQuickGig!,
-              gigCollection: 'quick_gigs',
-              onComplete: _finishQuickGig,
-              onCancel: _cancelQuickGig,
-              onCancellationRequested: () =>
-                  setState(() => _activeQuickGig = null),
-            )
+          ? (_activeQuickGig!.isMultiStopDelivery
+                ? DeliveryJobScreen(
+                    gig: _activeQuickGig!,
+                    gigCollection: 'quick_gigs',
+                    onComplete: _finishQuickGig,
+                    onCancel: _cancelQuickGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeQuickGig = null),
+                  )
+                : WorkingUI(
+                    gig: _activeQuickGig!,
+                    gigCollection: 'quick_gigs',
+                    onComplete: _finishQuickGig,
+                    onCancel: _cancelQuickGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeQuickGig = null),
+                  ))
           : !_workingUIRouteActive && _activeOpenGig != null
-          ? WorkingUI(
-              gig: _activeOpenGig!,
-              gigCollection: 'open_gigs',
-              onComplete: _finishOpenGig,
-              onCancel: _cancelOpenGig,
-              onCancellationRequested: () =>
-                  setState(() => _activeOpenGig = null),
-            )
+          ? (_activeOpenGig!.isMultiStopDelivery
+                ? DeliveryJobScreen(
+                    gig: _activeOpenGig!,
+                    gigCollection: 'open_gigs',
+                    onComplete: _finishOpenGig,
+                    onCancel: _cancelOpenGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeOpenGig = null),
+                  )
+                : WorkingUI(
+                    gig: _activeOpenGig!,
+                    gigCollection: 'open_gigs',
+                    onComplete: _finishOpenGig,
+                    onCancel: _cancelOpenGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeOpenGig = null),
+                  ))
           : !_workingUIRouteActive && _activeOfferedGig != null
-          ? WorkingUI(
-              gig: _activeOfferedGig!,
-              gigCollection: 'offered_gigs',
-              onComplete: _finishOfferedGig,
-              onCancel: _cancelOfferedGig,
-              onCancellationRequested: () =>
-                  setState(() => _activeOfferedGig = null),
-            )
+          ? (_activeOfferedGig!.isMultiStopDelivery
+                ? DeliveryJobScreen(
+                    gig: _activeOfferedGig!,
+                    gigCollection: 'offered_gigs',
+                    onComplete: _finishOfferedGig,
+                    onCancel: _cancelOfferedGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeOfferedGig = null),
+                  )
+                : WorkingUI(
+                    gig: _activeOfferedGig!,
+                    gigCollection: 'offered_gigs',
+                    onComplete: _finishOfferedGig,
+                    onCancel: _cancelOfferedGig,
+                    onCancellationRequested: () =>
+                        setState(() => _activeOfferedGig = null),
+                  ))
           : StreamBuilder<ActiveGigInfo?>(
               stream: _activeGigBarStream,
               builder: (context, activeGigBarSnap) {

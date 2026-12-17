@@ -26,6 +26,7 @@ import '../../../../core/theme/map_style.dart';
 import '../../../../core/services/gms_availability.dart';
 import '../../../../core/utils/country_check.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/delivery_stops.dart';
 import '../../../../core/utils/gig_area.dart';
 import '../../../../core/utils/gig_route.dart';
 import '../../../../core/utils/location_fallback.dart';
@@ -125,6 +126,7 @@ class GigMarkerData {
     this.routeDistanceKm,
     this.dropoffPlace = const {},
     this.petInfo,
+    this.drops = const [],
   });
 
   // Delivery / errand gigs: [position] / [address] are the pick-up point and
@@ -134,6 +136,12 @@ class GigMarkerData {
   final double? routeDistanceKm;
   final Map<String, String> dropoffPlace;
   bool get hasDropoff => dropoffPosition != null;
+
+  // Multi-stop delivery gigs (core/utils/delivery_stops.dart): [position] /
+  // [address] stay the pick-up point, same convention as the single-dropoff
+  // fields above; empty for every other gig, including single-dropoff ones.
+  final List<DeliveryDrop> drops;
+  bool get isMultiStopDelivery => drops.isNotEmpty;
 
   /// Pet care gigs: what the host said about the pet(s) (gig_shared/pet_care.dart).
   final PetInfo? petInfo;
@@ -174,6 +182,7 @@ class GigMarkerData {
         routeDistanceKm: routeDistanceKm,
         dropoffPlace: dropoffPlace,
         petInfo: petInfo,
+        drops: drops,
       );
 
   /// This gig with the exact pick-up / drop-off from its private location
@@ -226,6 +235,7 @@ class GigMarkerData {
           ? strMap(exact[kDropoffPlaceField])
           : dropoffPlace,
       petInfo: petInfo,
+      drops: exact.containsKey(kDropsField) ? parseDrops(exact) : drops,
     );
   }
 
@@ -429,6 +439,7 @@ GigMarkerData? gigMarkerFromDoc(
     routeDistanceKm: drop?.distanceKm,
     dropoffPlace: drop?.place ?? const {},
     petInfo: PetInfo.fromData(data),
+    drops: parseDrops(data),
   );
 }
 

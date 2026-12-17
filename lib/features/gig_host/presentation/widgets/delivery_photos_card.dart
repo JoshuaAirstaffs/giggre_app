@@ -54,9 +54,10 @@ class _DeliveryPhotosCardState extends State<DeliveryPhotosCard> {
     super.dispose();
   }
 
+  static const _kinds = [DeliveryPhotoKind.pickup, DeliveryPhotoKind.dropoff];
+
   static bool _hasAny(Map<String, dynamic>? d) =>
-      d != null &&
-      DeliveryPhotoKind.values.any((k) => d[k.atField] != null);
+      d != null && _kinds.any((k) => d[k.atField] != null);
 
   @override
   Widget build(BuildContext context) {

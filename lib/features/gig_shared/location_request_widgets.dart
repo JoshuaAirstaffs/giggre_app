@@ -104,6 +104,7 @@ class _WorkerExactLocationCardState extends State<WorkerExactLocationCard> {
             border: Border.all(color: activeGigCardBorder(isDark)),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(

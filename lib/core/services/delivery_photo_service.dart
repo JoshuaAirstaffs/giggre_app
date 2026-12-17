@@ -34,10 +34,29 @@ const bool kSkipDeliveryPhotosInDebug = false;
 
 bool get deliveryPhotosRequired => !(kDebugMode && kSkipDeliveryPhotosInDebug);
 
-enum DeliveryPhotoKind { pickup, dropoff }
+/// `pickup` and `dropoff` cover the fixed two-leg gig (WorkingUI). A
+/// multi-stop delivery gig (DeliveryJobScreen) instead takes one photo per
+/// drop, so it needs a distinct field triple per stop — [stop] gives each
+/// one its own key (`dropoff_0`, `dropoff_1`, …) instead of every stop
+/// overwriting the same `dropoffPhotoUrl` field.
+class DeliveryPhotoKind {
+  final String key;
+  const DeliveryPhotoKind._(this.key);
+
+  static const pickup = DeliveryPhotoKind._('pickup');
+  static const dropoff = DeliveryPhotoKind._('dropoff');
+  factory DeliveryPhotoKind.stop(int index) =>
+      DeliveryPhotoKind._('dropoff_$index');
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeliveryPhotoKind && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
 
 extension DeliveryPhotoKindFields on DeliveryPhotoKind {
-  String get key => name; // 'pickup' | 'dropoff'
   String get atField => '${key}PhotoAt';
   String get statusField => '${key}PhotoStatus';
   String get urlField => '${key}PhotoUrl';
@@ -220,13 +239,18 @@ class _Job {
   };
 
   static _Job? fromJson(Map<String, dynamic> m) {
-    final kind = DeliveryPhotoKind.values
-        .where((k) => k.key == m['kind'])
-        .firstOrNull;
-    final file = m['file'], doc = m['doc'], storage = m['storage'];
-    if (kind == null || file is! String || doc is! String || storage is! String) {
+    final file = m['file'], doc = m['doc'], storage = m['storage'], kindKey = m['kind'];
+    if (file is! String ||
+        doc is! String ||
+        storage is! String ||
+        kindKey is! String) {
       return null;
     }
-    return _Job(filePath: file, docPath: doc, storagePath: storage, kind: kind);
+    return _Job(
+      filePath: file,
+      docPath: doc,
+      storagePath: storage,
+      kind: DeliveryPhotoKind._(kindKey),
+    );
   }
 }

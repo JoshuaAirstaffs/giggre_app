@@ -87,11 +87,15 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
-    // ── Delivery proof photos (pick-up → drop-off gigs) ─────────────────────
-    //   delivery_photos/{coll}/{gigId}/{workerUid}/{pickup|dropoff}.jpg
+    // ── Delivery proof photos (pick-up → drop-off gigs, and multi-stop
+    //    Delivery Services gigs) ───────────────────────────────────────────
+    //   delivery_photos/{coll}/{gigId}/{workerUid}/{pickup|dropoff|dropoff_N}.jpg
     // The worker uploads their own (delivery_photo_service.dart); the gig's
     // host, that worker and admins can view. Deleted after 60 days by
-    // cleanupDeliveryPhotos (functions/src/deliveryPhotos.ts).
+    // cleanupDeliveryPhotos (functions/src/deliveryPhotos.ts). `dropoff_N.jpg`
+    // (N = stop index) is DeliveryJobScreen's one-photo-per-stop naming
+    // (DeliveryPhotoKind.stop(i)) — `dropoff.jpg` alone still covers the
+    // fixed single-dropoff gig (WorkingUI).
     function gigHostId(coll, gigId) {
       return firestore.get(/databases/(default)/documents/$(coll)/$(gigId)).data.hostId;
     }
@@ -103,7 +107,7 @@ service firebase.storage {
       );
       allow create, update: if isOwner(workerUid) &&
         coll in ['quick_gigs', 'open_gigs', 'offered_gigs'] &&
-        file in ['pickup.jpg', 'dropoff.jpg'] &&
+        file.matches('pickup\\.jpg|dropoff(_[0-9]+)?\\.jpg') &&
         isImage() && maxMB(5);
       allow delete: if isAdmin();
     }

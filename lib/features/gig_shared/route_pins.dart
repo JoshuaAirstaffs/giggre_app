@@ -107,6 +107,52 @@ void _paintGlyph(Canvas canvas, Size size, IconData icon) {
   );
 }
 
+final Map<int, Future<BitmapDescriptor>> _numberedCache = {};
+
+/// A numbered drop-off pin for multi-stop delivery gigs (stop 1, 2, 3…) —
+/// same green pin shape as [RoutePin.dropoff], with the stop number instead
+/// of the flag glyph.
+Future<BitmapDescriptor> dropNumberPinIcon(int stopNumber) =>
+    _numberedCache[stopNumber] ??= _drawNumbered(stopNumber);
+
+Future<BitmapDescriptor> _drawNumbered(int stopNumber) async {
+  const scale = 3.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(scale);
+  const size = Size(kRoutePinWidth, kRoutePinHeight);
+  _paintPin(canvas, size, RoutePin.dropoff.color);
+  _paintNumber(canvas, size, stopNumber);
+  final img = await recorder.endRecording().toImage(
+    (size.width * scale).ceil(),
+    (size.height * scale).ceil(),
+  );
+  final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+  return BitmapDescriptor.bytes(
+    bytes!.buffer.asUint8List(),
+    width: kRoutePinWidth,
+    height: kRoutePinHeight,
+  );
+}
+
+void _paintNumber(Canvas canvas, Size size, int stopNumber) {
+  final r = size.width / 2 - 2;
+  final tp = TextPainter(
+    text: TextSpan(
+      text: '$stopNumber',
+      style: TextStyle(
+        fontSize: r * 1.1,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(
+    canvas,
+    Offset(size.width / 2 - tp.width / 2, r + 2 - tp.height / 2),
+  );
+}
+
 /// The same pin as a widget (OSM fallback map). Place it with its bottom
 /// centre on the point, e.g. `fm.Marker(width: kRoutePinWidth, height:
 /// kRoutePinHeight, alignment: Alignment.topCenter, …)`.
