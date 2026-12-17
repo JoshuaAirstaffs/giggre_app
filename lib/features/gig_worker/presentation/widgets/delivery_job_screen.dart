@@ -503,13 +503,33 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
     );
   }
 
+  /// Turn-by-turn directions from where the worker is now to [dest], in the
+  /// Google Maps app (the link opens the app when it's installed, otherwise
+  /// the browser). Falls back to the in-app browser if nothing can open it.
   Future<void> _openNavigationTo(LatLng dest) async {
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1'
       '&destination=${dest.latitude},${dest.longitude}'
-      '&travelmode=driving',
+      '&travelmode=driving'
+      '&dir_action=navigate',
     );
-    await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+      } catch (_) {}
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Couldn\'t open Google Maps.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   // ── Stop progress actions ─────────────────────────────────────────────────
@@ -1036,7 +1056,7 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
             current: _step == GigStep.navigating,
             primary: primary,
             secondary: secondary,
-            onTap: () => _openNavigationTo(_pickup),
+            onNavigate: () => _openNavigationTo(_pickup),
           ),
           for (var i = 0; i < _drops.length; i++) ...[
             Divider(height: 20, color: border),
@@ -1052,7 +1072,7 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
               current: _step == GigStep.working && i == _currentDropIndex,
               primary: primary,
               secondary: secondary,
-              onTap: () => _openNavigationTo(
+              onNavigate: () => _openNavigationTo(
                 LatLng(_drops[i].location.latitude, _drops[i].location.longitude),
               ),
             ),
@@ -1072,11 +1092,10 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
     required bool current,
     required Color primary,
     required Color secondary,
-    required VoidCallback onTap,
+    required VoidCallback onNavigate,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+    return Semantics(
+      container: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
@@ -1115,21 +1134,96 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
                     style: TextStyle(color: secondary, fontSize: 12),
                   ),
                   if (note != null && note.isNotEmpty)
-                    Text(
-                      note,
-                      style: TextStyle(
-                        color: secondary,
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Note: ',
+                              style: TextStyle(
+                                color: primary,
+                                fontWeight: FontWeight.w700,
+                                fontStyle: FontStyle.normal,
+                              ),
+                            ),
+                            TextSpan(text: note),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: secondary,
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                        ),
                       ),
                     ),
                 ],
               ),
             ),
-            Icon(Icons.navigation_rounded, size: 18, color: secondary),
+            // Stops already done don't need directions any more.
+            if (!done) ...[
+              const SizedBox(width: 8),
+              _navigateButton(
+                current: current,
+                label: label,
+                onPressed: onNavigate,
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  /// "Navigate" pill on a stop: solid for the stop the worker is heading to
+  /// now, outlined for the ones after it.
+  Widget _navigateButton({
+    required bool current,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    final accent = kWorkerAccent.solid;
+    final style = current
+        ? FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: Colors.white,
+          )
+        : OutlinedButton.styleFrom(
+            foregroundColor: accent,
+            side: BorderSide(color: accent.withValues(alpha: 0.6)),
+          );
+    final shaped = style.copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12),
+      ),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+      ),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+      ),
+    );
+    const icon = Icon(Icons.navigation_rounded, size: 15);
+    const text = Text('Navigate');
+    return Semantics(
+      label: 'Navigate to $label in Google Maps',
+      button: true,
+      excludeSemantics: true,
+      child: current
+          ? FilledButton.icon(
+              onPressed: onPressed,
+              style: shaped,
+              icon: icon,
+              label: text,
+            )
+          : OutlinedButton.icon(
+              onPressed: onPressed,
+              style: shaped,
+              icon: icon,
+              label: text,
+            ),
     );
   }
 
