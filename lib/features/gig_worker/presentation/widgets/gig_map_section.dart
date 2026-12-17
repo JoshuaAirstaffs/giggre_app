@@ -1203,10 +1203,12 @@ void showFullGigDetailSheet(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              if (gig.payType == 'hourly' ||
+                                  gig.isMultiWorker)
                               TextSpan(
                                 text: gig.payType == 'hourly'
                                     ? ' / hr'
-                                    : ' / day',
+                                    : ' / worker',
                                 style: TextStyle(
                                   color: kSub,
                                   fontSize: 10,
@@ -5137,7 +5139,7 @@ class _GigMapSectionState extends State<GigMapSection> {
                                     if (_hasPayRange) ...[
                                       const SizedBox(height: 6),
                                       Text(
-                                        'Compares the hourly rate for hourly gigs and the day rate for day gigs.',
+                                        'Compares the hourly rate for hourly gigs and the total for flat-rate gigs.',
                                         style: TextStyle(
                                           color: kSub,
                                           fontSize: 11,
@@ -6641,9 +6643,12 @@ class _GigListCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              if (gig.payType == 'hourly')
+                              if (gig.payType == 'hourly' ||
+                                  gig.isMultiWorker)
                               TextSpan(
-                                text: '/hr',
+                                text: gig.payType == 'hourly'
+                                    ? '/hr'
+                                    : '/worker',
                                 style: TextStyle(
                                   color: kSub,
                                   fontSize: 10.5,
