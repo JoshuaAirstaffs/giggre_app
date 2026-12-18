@@ -30,7 +30,7 @@ class CurrencyFormatter {
   }
 
   /// " (orig. $10)" when [pay] converts this amount, else "". For layouts
-  /// that put a unit ("/day") between the price and the original.
+  /// that put a unit ("/hr") between the price and the original.
   static String origSuffix(double amount, String currencyCode) {
     final target = DisplayCurrency.code.value;
     if (currencyCode == target) return '';

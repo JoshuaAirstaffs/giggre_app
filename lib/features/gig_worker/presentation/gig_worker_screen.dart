@@ -1,3 +1,4 @@
+import '../../../core/widgets/scroll_to_top_button.dart';
 import '../../../core/widgets/keep_alive.dart';
 import '../../../core/utils/location_fallback.dart';
 import '../../../core/widgets/unverified_limit_progress.dart';
@@ -2219,65 +2220,16 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
                       Positioned(
                         right: 16,
                         bottom: showActiveGigBar ? 96 : 16,
-                        child: _ScrollToTopButton(
+                        child: ScrollToTopButton(
                           visible: _showScrollToTop,
                           onPressed: _scrollToTop,
+                          color: kBlue,
                         ),
                       ),
                   ],
                 );
               },
             ),
-    );
-  }
-}
-
-class _ScrollToTopButton extends StatelessWidget {
-  const _ScrollToTopButton({required this.visible, required this.onPressed});
-
-  final ValueListenable<bool> visible;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: visible,
-      builder: (context, show, child) => IgnorePointer(
-        ignoring: !show,
-        child: AnimatedScale(
-          scale: show ? 1 : 0.6,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutBack,
-          child: AnimatedOpacity(
-            opacity: show ? 1 : 0,
-            duration: const Duration(milliseconds: 180),
-            child: child,
-          ),
-        ),
-      ),
-      child: Semantics(
-        button: true,
-        label: 'Back to top',
-        child: Material(
-          color: kBlue,
-          shape: const CircleBorder(),
-          elevation: 4,
-          shadowColor: Colors.black38,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onPressed,
-            child: const SizedBox(
-              width: 46,
-              height: 46,
-              child: Icon(
-                Icons.keyboard_arrow_up_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -653,9 +653,7 @@ class _HostGigCardState extends State<HostGigCard> {
     final payType = data['payType'] as String? ?? 'flat';
     final hourlyRate = (data['hourlyRate'] as num?)?.toDouble();
     final currencyCode = (data['currencyCode'] as String?) ?? 'USD';
-    final pay = payType == 'hourly' && hourlyRate != null
-        ? '${CurrencyFormatter.format(hourlyRate, currencyCode)}/hr'
-        : '${CurrencyFormatter.format((data['budget'] as num?)?.toDouble() ?? 0, currencyCode)}/day';
+
     final category = _categoryText(gigType, data);
     final createdAt = data['createdAt'] != null
         ? (data['createdAt'] as Timestamp).toDate()
@@ -663,6 +661,10 @@ class _HostGigCardState extends State<HostGigCard> {
     final workerSlots = (data['workerSlots'] as num?)?.toInt() ?? 1;
     final filledSlotCount = (data['filledSlotCount'] as num?)?.toInt() ?? 0;
     final isMultiWorker = workerSlots > 1;
+    // Flat rate: amount only, plus "/worker" when the gig takes several.
+    final pay = payType == 'hourly' && hourlyRate != null
+        ? '${CurrencyFormatter.format(hourlyRate, currencyCode)}/hr'
+        : '${CurrencyFormatter.format((data['budget'] as num?)?.toDouble() ?? 0, currencyCode)}${isMultiWorker ? '/worker' : ''}';
     // First skill on the gig, shown with its sub-category icon before
     // line 2 (Open: requiredSkills, Offered: skillRequired).
     final firstSkill = switch (gigType) {

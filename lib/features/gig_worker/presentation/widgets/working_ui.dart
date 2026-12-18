@@ -2230,12 +2230,11 @@ class _GigHostCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    // Flat rate: amount only, plus "/ you" when the gig
+                    // takes several workers (it's this worker's share).
+                    if (gig.payType == 'hourly' || gig.isMultiWorker)
                     TextSpan(
-                      text: gig.payType == 'hourly'
-                          ? ' / hr'
-                          : gig.isMultiWorker
-                          ? ' / you'
-                          : ' / gig',
+                      text: gig.payType == 'hourly' ? ' / hr' : ' / you',
                       style: TextStyle(
                         color: activeGigTextMuted(isDark),
                         fontSize: 10,

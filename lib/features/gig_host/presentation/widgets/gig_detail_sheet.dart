@@ -2149,8 +2149,10 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
+                          // Flat rate: just the total.
+                          if (payType == 'hourly')
                           TextSpan(
-                            text: payType == 'hourly' ? ' / hr' : ' / gig',
+                            text: ' / hr',
                             style: TextStyle(
                               color: activeGigTextMuted(isDark),
                               fontSize: 10,
@@ -2500,6 +2502,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        // Flat rate: per-worker hint (this branch is multi-worker).
                         TextSpan(
                           text: payType == 'hourly' ? ' / hr' : ' / worker',
                           style: TextStyle(
@@ -3096,12 +3099,11 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        // Flat rate: amount only, plus a per-worker hint
+                        // when the gig takes several workers.
+                        if (payType == 'hourly' || isMultiWorker)
                         TextSpan(
-                          text: payType == 'hourly'
-                              ? ' / hr'
-                              : isMultiWorker
-                              ? ' / worker'
-                              : ' / gig',
+                          text: payType == 'hourly' ? ' / hr' : ' / worker',
                           style: TextStyle(
                             color: activeGigTextMuted(isDark),
                             fontSize: 10,
