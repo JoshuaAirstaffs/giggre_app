@@ -70,7 +70,7 @@ async function nextInvoiceNumber(): Promise<string> {
   return `GGR-${year}-${String(n).padStart(6, "0")}`;
 }
 
-async function issueInvoice(col: string, gigId: string, gig: Data, slot: Data | null, workerId: string) {
+export async function issueInvoice(col: string, gigId: string, gig: Data, slot: Data | null, workerId: string) {
   const id = invoiceId(col, gigId, workerId);
   const ref = db().collection("invoices").doc(id);
   if ((await ref.get()).exists) return; // already issued (retries, re-complete)
@@ -146,7 +146,7 @@ async function issueInvoice(col: string, gigId: string, gig: Data, slot: Data | 
   }
 }
 
-async function markPaid(col: string, gigId: string, progress: Data, workerId: string) {
+export async function markPaid(col: string, gigId: string, progress: Data, workerId: string) {
   const id = invoiceId(col, gigId, workerId);
   const ref = db().collection("invoices").doc(id);
   const updated = await db().runTransaction(async (tx) => {

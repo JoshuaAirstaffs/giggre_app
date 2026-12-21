@@ -1637,6 +1637,15 @@ export {
   onOfferedGigSlotInvoice,
 } from "./invoices";
 
+// Auto-completes a receiver-pays delivery gig the moment the worker marks
+// the last stop delivered, instead of waiting on the host's "Gig Complete"
+// tap. See functions/src/deliveryAutoComplete.ts.
+export {
+  onQuickGigDeliveryAutoComplete,
+  onOpenGigDeliveryAutoComplete,
+  onOfferedGigDeliveryAutoComplete,
+} from "./deliveryAutoComplete";
+
 // Scheduled advertisement pushes from the admin Notifications page. See functions/src/announcements.ts.
 export { sendScheduledAnnouncements } from "./announcements";
 
