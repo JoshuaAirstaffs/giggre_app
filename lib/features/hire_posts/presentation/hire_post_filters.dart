@@ -15,8 +15,10 @@ enum HireSort { newest, nearest }
 enum HirePosted { any, today, week }
 
 /// Distance choices, in the host's own unit (km, or mi for US users).
-const List<int> kHireRangeOptions = [1, 5, 10];
-const int kHireMaxRange = 10;
+/// [kHireAnyRange] means no limit ("More than 50"), same as the website.
+const int kHireAnyRange = 0;
+const List<int> kHireRangeOptions = [1, 5, 10, 50, kHireAnyRange];
+const int kHireDefaultRange = 10;
 
 @immutable
 class HireFilters {
@@ -27,7 +29,7 @@ class HireFilters {
 
   const HireFilters({
     this.skill,
-    this.range = kHireMaxRange,
+    this.range = kHireDefaultRange,
     this.posted = HirePosted.any,
     this.sort = HireSort.newest,
   });
@@ -35,15 +37,22 @@ class HireFilters {
   /// How many filters differ from the default (for the badge).
   int get activeCount =>
       (skill != null ? 1 : 0) +
-      (range != kHireMaxRange ? 1 : 0) +
+      (range != kHireDefaultRange ? 1 : 0) +
       (posted != HirePosted.any ? 1 : 0) +
       (sort != HireSort.newest ? 1 : 0);
 
-  /// Sort alone doesn't hide posts; this says whether anything is hidden.
+  /// Whether these filters hide more than the defaults do (sort alone
+  /// doesn't hide posts, and a wider distance shows more, not fewer).
   bool get narrows =>
-      skill != null || range != kHireMaxRange || posted != HirePosted.any;
+      skill != null ||
+      posted != HirePosted.any ||
+      (range != kHireAnyRange && range < kHireDefaultRange);
 
-  double get rangeMeters => DistanceUnits.toKm(range.toDouble()) * 1000;
+  bool get anyDistance => range == kHireAnyRange;
+
+  double get rangeMeters => anyDistance
+      ? double.infinity
+      : DistanceUnits.toKm(range.toDouble()) * 1000;
 
   bool postedOk(DateTime? postedAt, DateTime now) {
     if (posted == HirePosted.any) return true;
@@ -119,7 +128,8 @@ class HireFilterButton extends StatelessWidget {
   }
 }
 
-/// Opens the filter sheet. [skills] are the skills found on nearby posts.
+/// Opens the filter sheet. [skills] is the skill catalog plus any skill
+/// found on posts.
 /// Returns the new filters, or null if dismissed.
 Future<HireFilters?> showHireFiltersSheet(
   BuildContext context, {
@@ -215,36 +225,11 @@ class _HireFiltersSheetState extends State<_HireFiltersSheet> {
                     label('Skill'),
                     if (skills.isEmpty)
                       Text(
-                        'No skills on nearby posts yet.',
+                        'Skills couldn\'t load. Check your connection.',
                         style: TextStyle(color: kSub, fontSize: 12.5),
                       )
                     else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _chip(
-                            'Any skill',
-                            _f.skill == null,
-                            () => setState(
-                              () => _f = _f.copyWith(skill: () => null),
-                            ),
-                          ),
-                          for (final s in skills)
-                            _chip(
-                              s,
-                              _f.skill == s,
-                              () => setState(
-                                () => _f = _f.copyWith(skill: () => s),
-                              ),
-                              icon: SkillIcon(
-                                s,
-                                size: 13,
-                                color: _f.skill == s ? Colors.white : kSub,
-                              ),
-                            ),
-                        ],
-                      ),
+                      _skillField(skills),
                     label('Distance'),
                     Wrap(
                       spacing: 8,
@@ -252,7 +237,9 @@ class _HireFiltersSheetState extends State<_HireFiltersSheet> {
                       children: [
                         for (final r in kHireRangeOptions)
                           _chip(
-                            'Within $r $unit',
+                            r == kHireAnyRange
+                                ? 'More than 50 $unit'
+                                : 'Within $r $unit',
                             _f.range == r,
                             () => setState(() => _f = _f.copyWith(range: r)),
                           ),
@@ -322,6 +309,75 @@ class _HireFiltersSheetState extends State<_HireFiltersSheet> {
     );
   }
 
+  // One select-style field instead of a chip per skill: nearby posts can
+  // carry dozens of skills. Tapping opens a searchable list.
+  Widget _skillField(List<String> skills) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final selected = _f.skill;
+    return Semantics(
+      button: true,
+      label: 'Skill filter: ${selected ?? 'Any skill'}',
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected != null ? kGold : Theme.of(context).dividerColor,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            final picked = await showModalBottomSheet<_SkillPick>(
+              context: context,
+              isScrollControlled: true,
+              showDragHandle: true,
+              builder: (_) => _SkillPickerSheet(
+                skills: skills,
+                selected: selected,
+              ),
+            );
+            if (picked == null || !mounted) return;
+            setState(() => _f = _f.copyWith(skill: () => picked.skill));
+          },
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  if (selected != null) ...[
+                    SkillIcon(selected, size: 16, color: kGoldText),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      selected ?? 'Any skill',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 14,
+                        fontWeight:
+                            selected != null ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${skills.length} skills',
+                    style: TextStyle(color: kSub, fontSize: 12),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.expand_more_rounded, color: kSub),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _chip(String text, bool selected, VoidCallback onTap, {Widget? icon}) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Material(
@@ -346,6 +402,110 @@ class _HireFiltersSheetState extends State<_HireFiltersSheet> {
                   color: selected ? Colors.white : onSurface,
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Result of the skill picker; `skill` null means "Any skill".
+class _SkillPick {
+  final String? skill;
+  const _SkillPick(this.skill);
+}
+
+/// Searchable list of every skill.
+class _SkillPickerSheet extends StatefulWidget {
+  final List<String> skills;
+  final String? selected;
+  const _SkillPickerSheet({required this.skills, required this.selected});
+
+  @override
+  State<_SkillPickerSheet> createState() => _SkillPickerSheetState();
+}
+
+class _SkillPickerSheetState extends State<_SkillPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final q = _query.trim().toLowerCase();
+    final matches = [
+      for (final s in widget.skills)
+        if (q.isEmpty || s.toLowerCase().contains(q)) s,
+    ];
+
+    Widget row(String? skill) {
+      final isSelected = widget.selected == skill;
+      return ListTile(
+        dense: true,
+        leading: skill == null
+            ? Icon(Icons.apps_rounded, size: 20, color: kSub)
+            : SkillIcon(skill, size: 20, color: kSub),
+        title: Text(
+          skill ?? 'Any skill',
+          style: TextStyle(
+            color: onSurface,
+            fontSize: 14,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        trailing: isSelected
+            ? Icon(Icons.check_rounded, color: kGoldText)
+            : null,
+        onTap: () => Navigator.pop(context, _SkillPick(skill)),
+      );
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  autofocus: false,
+                  onChanged: (v) => setState(() => _query = v),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Search skills',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    if (q.isEmpty) row(null),
+                    for (final s in matches) row(s),
+                    if (matches.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No skills match "${_query.trim()}".',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: kSub, fontSize: 13),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

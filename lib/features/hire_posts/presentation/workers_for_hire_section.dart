@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../core/providers/current_user_provider.dart';
+import '../../../core/services/cached_reads.dart';
 import '../../../core/services/rating_service.dart' show RateeRole;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/distance_units.dart';
@@ -44,6 +45,7 @@ class _HirePostView {
   final List<String> skills;
   final DateTime? postedAt;
   final double? distanceM;
+
   /// Hosts who've seen it (server-kept, functions/src/hirePosts.ts).
   final int views;
   const _HirePostView({
@@ -59,15 +61,14 @@ class _HirePostView {
   });
 }
 
-/// Every live, unexpired post within the widest range (10 km / 10 mi),
-/// except the host's own. Filters narrow this further.
+/// Every live, unexpired post except the host's own, at any distance (the
+/// distance filter goes up to "More than 50"). Filters narrow this further.
 List<_HirePostView> _nearbyPosts(
   QuerySnapshot<Map<String, dynamic>>? snap, {
   required String myUid,
   required double? lat,
   required double? lng,
 }) {
-  final maxM = DistanceUnits.toKm(kHireMaxRange.toDouble()) * 1000;
   final now = DateTime.now();
   final posts = <_HirePostView>[];
   for (final d in snap?.docs ?? const []) {
@@ -80,7 +81,6 @@ List<_HirePostView> _nearbyPosts(
     double? dist;
     if (geo != null && lat != null && lng != null) {
       dist = Geolocator.distanceBetween(lat, lng, geo.latitude, geo.longitude);
-      if (dist > maxM) continue;
     }
     posts.add(
       _HirePostView(
@@ -93,8 +93,8 @@ List<_HirePostView> _nearbyPosts(
           for (final s in (data['skills'] as List? ?? const []))
             if (s.toString().trim().isNotEmpty) s.toString().trim(),
         ],
-        postedAt:
-            ((data['updatedAt'] ?? data['createdAt']) as Timestamp?)?.toDate(),
+        postedAt: ((data['updatedAt'] ?? data['createdAt']) as Timestamp?)
+            ?.toDate(),
         distanceM: dist,
         views: (data['viewCount'] as num?)?.toInt() ?? 0,
       ),
@@ -131,9 +131,8 @@ List<_HirePostView> _applyFilters(List<_HirePostView> all, HireFilters f) {
   return out;
 }
 
-List<String> _skillsOf(List<_HirePostView> posts) => {
-  for (final p in posts) ...p.skills,
-}.toList();
+List<String> _skillsOf(List<_HirePostView> posts) =>
+    {for (final p in posts) ...p.skills}.toList();
 
 Query<Map<String, dynamic>> _hirePostsQuery() => FirebaseFirestore.instance
     .collection(kHirePostsCollection)
@@ -154,6 +153,9 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
       _hirePostsQuery().snapshots();
   final _filters = ValueNotifier<HireFilters>(const HireFilters());
   int _visibleCount = _kHirePageSize;
+  // Full skill catalog (/skills), so the Skill filter lists every skill even
+  // when no worker has posted nearby, same as the website.
+  List<String> _catalog = const [];
 
   @override
   void initState() {
@@ -161,6 +163,25 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
     DistanceUnits.region.addListener(_rebuild);
     _filters.addListener(_onFiltersChanged);
     DistanceUnits.ensure(context);
+    _loadCatalog();
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      final snap = await CachedReads.query(
+        FirebaseFirestore.instance.collection('skills'),
+        key: 'skills',
+        maxAge: CachedReads.referenceMaxAge,
+      );
+      final names = {
+        for (final d in snap.docs)
+          if (d.id != '_counter')
+            ((d.data()['name'] as String?) ?? '').trim(),
+      }..remove('');
+      if (mounted) setState(() => _catalog = names.toList());
+    } catch (_) {
+      // Offline: the filter falls back to skills on the posts.
+    }
   }
 
   @override
@@ -210,7 +231,7 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
     final next = await showHireFiltersSheet(
       context,
       current: _filters.value,
-      skills: _skillsOf(nearby),
+      skills: {..._catalog, ..._skillsOf(nearby)}.toList(),
     );
     if (next != null) _filters.value = next;
   }
@@ -296,25 +317,28 @@ class _WorkersForHireSectionState extends State<WorkersForHireSection> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Looking for work within $range of you',
+                        f.anyDistance
+                            ? 'Looking for work at any distance'
+                            : 'Looking for work within $range of you',
                         style: TextStyle(color: kSub, fontSize: 11.5),
                       ),
                     ],
                   ),
                 ),
-                if (nearby.isNotEmpty)
-                  HireFilterButton(
-                    filters: f,
-                    onTap: () => _openFilters(nearby),
-                  ),
+                // Always shown, even with no posts nearby, so hosts can
+                // still see and change their filters.
+                HireFilterButton(filters: f, onTap: () => _openFilters(nearby)),
               ],
             ),
             const SizedBox(height: 10),
             if (shown.isEmpty)
               _HireEmptyCard(
                 message: nearby.isEmpty
-                    ? 'No workers have posted near you yet.'
-                    : 'No posts match your filters.',
+                    ? 'No workers have posted yet.'
+                    : f.narrows
+                    ? 'No posts match your filters.'
+                    : 'No workers have posted within $range of you. '
+                          'Try a wider distance in Filters.',
                 onClear: nearby.isNotEmpty && f.narrows
                     ? () => _filters.value = const HireFilters()
                     : null,
@@ -347,9 +371,7 @@ class _HireEmptyCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? kCard : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? kBorder : const Color(0xFFE4E9F0),
-        ),
+        border: Border.all(color: isDark ? kBorder : const Color(0xFFE4E9F0)),
       ),
       child: Column(
         children: [
@@ -453,7 +475,9 @@ class _HirePostCard extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.06)
         : const Color(0xFFF1F4F8);
     final titleColor = Theme.of(context).colorScheme.onSurface;
-    final bodyColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF2B3544);
+    final bodyColor = isDark
+        ? const Color(0xFFE2E8F0)
+        : const Color(0xFF2B3544);
     final mutedColor = isDark ? kSub : const Color(0xFF8A96A8);
     final posted = _postedLabel(post.postedAt);
 
@@ -569,10 +593,9 @@ class _HirePostCard extends StatelessWidget {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Padding(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                            ),
                                             child: Text(
                                               '·',
                                               style: TextStyle(
@@ -610,7 +633,11 @@ class _HirePostCard extends StatelessWidget {
                   onPressed: onReport,
                   tooltip: 'Report post',
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.outlined_flag_rounded, size: 19, color: mutedColor),
+                  icon: Icon(
+                    Icons.outlined_flag_rounded,
+                    size: 19,
+                    color: mutedColor,
+                  ),
                 ),
               ],
             ),
