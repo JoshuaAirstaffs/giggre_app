@@ -235,6 +235,28 @@ class _InvoiceSheetState extends State<_InvoiceSheet> {
         stream: _stream,
         builder: (context, snap) {
           final inv = snap.data;
+          if (inv == null && snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 8),
+              child: Column(
+                children: [
+                  Icon(Icons.receipt_long_rounded, color: activeGigTextSecondary(isDark), size: 32),
+                  const SizedBox(height: 12),
+                  Text(
+                    "Your invoice is taking longer than usual. You'll find it in "
+                    "Gig history once it's ready.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: activeGigTextSecondary(isDark), fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            );
+          }
           if (inv == null) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 36),
@@ -365,6 +387,28 @@ class _HostReviewSheetState extends State<_HostReviewSheet> {
         stream: _stream,
         builder: (context, snap) {
           final inv = snap.data;
+          if (inv == null && snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 8),
+              child: Column(
+                children: [
+                  Icon(Icons.receipt_long_rounded, color: activeGigTextSecondary(isDark), size: 32),
+                  const SizedBox(height: 12),
+                  Text(
+                    "Your invoice is taking longer than usual. You'll find it in "
+                    "Gig history once it's ready.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: activeGigTextSecondary(isDark), fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            );
+          }
           if (inv == null) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 36),

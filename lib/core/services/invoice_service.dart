@@ -139,11 +139,29 @@ class InvoiceService {
 
   /// Live invoice, or null until the backend has created it (it appears a
   /// moment after Gig Complete) / when this user can't read it.
-  static Stream<WorkInvoice?> watch(String invoiceId) => _col
-      .doc(invoiceId)
-      .snapshots()
-      .map((s) => s.exists ? WorkInvoice.fromDoc(s) : null)
-      .handleError((_) {});
+  ///
+  /// The rules only let the worker/host read an invoice that exists, so
+  /// listening before the backend creates it fails with permission-denied,
+  /// and Firestore ends that listener for good. That happens whenever the
+  /// sheet opens right at completion (a delivery auto-completes, then shows
+  /// the invoice at once). So a denied listen is retried every 2 s for about
+  /// a minute; after that the stream errors and the sheet says so instead of
+  /// spinning forever.
+  static Stream<WorkInvoice?> watch(String invoiceId) async* {
+    const retryEvery = Duration(seconds: 2);
+    const maxRetries = 30;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await for (final s in _col.doc(invoiceId).snapshots()) {
+          yield s.exists ? WorkInvoice.fromDoc(s) : null;
+        }
+        return;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied' || attempt >= maxRetries) rethrow;
+        await Future<void>.delayed(retryEvery);
+      }
+    }
+  }
 
   static Future<WorkInvoice?> fetch(String invoiceId) async {
     try {

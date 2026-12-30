@@ -84,6 +84,10 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
   bool _cancelRequestedByHost = false;
   bool _paymentConfirmShown = false;
   bool _ratingShown = false;
+  // The invoice drawer opened when the last stop was delivered. Finishing
+  // the gig pops the top route, so it waits for this to close first —
+  // otherwise rating the host would close the worker's invoice for them.
+  Future<void>? _invoiceSheet;
   bool _cancelledHandled = false;
 
   // Multi-worker gigs write progress to workers/{uid} instead of the gig doc
@@ -117,6 +121,10 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
   // Last worker position a live route was fetched from — re-fetch once
   // moved far enough, not on every single position tick.
   LatLng? _lastLiveRouteFetchFrom;
+  // True until the worker touches the map. While true, each live-route
+  // refresh re-fits the camera to the current leg; once they zoom or pan to
+  // look around, it stops snapping back (re-center button brings it back).
+  bool _followRoute = true;
 
   // Draggable bottom sheet (map underneath) — dragged down to _sheetMin
   // reveals the map full-screen; the floating arrow-up button then animates
@@ -230,25 +238,27 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
     } catch (_) {}
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
-      _locRequestSub = GigLocationPrivacy.requestStatus(
-        widget.gigCollection,
-        widget.gig.id,
-        uid,
-      ).listen((st) {
-        if (mounted && st != _locRequestStatus) {
-          setState(() => _locRequestStatus = st);
-        }
-      });
+      _locRequestSub =
+          GigLocationPrivacy.requestStatus(
+            widget.gigCollection,
+            widget.gig.id,
+            uid,
+          ).listen((st) {
+            if (mounted && st != _locRequestStatus) {
+              setState(() => _locRequestStatus = st);
+            }
+          });
     }
-    _exactSub = GigLocationPrivacy.exactStream(
-      widget.gigCollection,
-      widget.gig.id,
-    ).listen((exact) {
-      if (!mounted || (exact == null && _exactData == null)) return;
-      setState(() => _exactData = exact);
-      _buildMarkers();
-      _refreshLiveRoute(force: true);
-    });
+    _exactSub =
+        GigLocationPrivacy.exactStream(
+          widget.gigCollection,
+          widget.gig.id,
+        ).listen((exact) {
+          if (!mounted || (exact == null && _exactData == null)) return;
+          setState(() => _exactData = exact);
+          _buildMarkers();
+          _refreshLiveRoute(force: true);
+        });
   }
 
   Future<void> _resolveSlotRef() async {
@@ -282,9 +292,7 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
 
       if (status == 'cancelled' && !_cancelledHandled) {
         _cancelledHandled = true;
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => widget.onCancel(),
-        );
+        WidgetsBinding.instance.addPostFrameCallback((_) => widget.onCancel());
         return;
       }
 
@@ -356,7 +364,9 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
             ),
           ).listen((pos) {
             if (!mounted) return;
-            setState(() => _workerLocation = LatLng(pos.latitude, pos.longitude));
+            setState(
+              () => _workerLocation = LatLng(pos.latitude, pos.longitude),
+            );
             debugPrint(
               '[DeliveryJobScreen][DEBUG-PROXIMITY] step=$_step dropIndex=$_currentDropIndex '
               'distance=${_distanceToTarget?.toStringAsFixed(1)} near=$_nearCurrentTarget '
@@ -364,7 +374,9 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
             );
             if (_step == GigStep.navigating || _step == GigStep.working) {
               _targetRef
-                  .update({'workerLocation': GeoPoint(pos.latitude, pos.longitude)})
+                  .update({
+                    'workerLocation': GeoPoint(pos.latitude, pos.longitude),
+                  })
                   .catchError((_) {});
             }
             _refreshLiveRoute();
@@ -421,7 +433,8 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final routes = data['routes'] as List?;
       if (routes == null || routes.isEmpty) return [from, to];
-      final geometry = (routes[0] as Map<String, dynamic>)['geometry'] as String;
+      final geometry =
+          (routes[0] as Map<String, dynamic>)['geometry'] as String;
       return PolylinePoints()
           .decodePolyline(geometry)
           .map((p) => LatLng(p.latitude, p.longitude))
@@ -443,13 +456,20 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
   Future<void> _refreshLiveRoute({bool force = false}) async {
     if (_approxOnly) return;
     final me = _workerLocation;
-    if (me == null || !(_step == GigStep.navigating || _step == GigStep.working)) {
+    if (me == null ||
+        !(_step == GigStep.navigating || _step == GigStep.working)) {
       return;
     }
     final last = _lastLiveRouteFetchFrom;
     if (!force &&
         last != null &&
-        Geolocator.distanceBetween(last.latitude, last.longitude, me.latitude, me.longitude) <= 30) {
+        Geolocator.distanceBetween(
+              last.latitude,
+              last.longitude,
+              me.latitude,
+              me.longitude,
+            ) <=
+            30) {
       return;
     }
     _lastLiveRouteFetchFrom = me;
@@ -469,7 +489,15 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
           ),
         );
     });
-    _fitBounds([me, target]);
+    // A new target (force) re-follows; otherwise respect the worker's view.
+    if (force) _followRoute = true;
+    if (_followRoute) _fitBounds([me, target]);
+  }
+
+  void _recenter() {
+    setState(() => _followRoute = true);
+    final me = _workerLocation;
+    _fitBounds(me != null ? [me, _currentTarget] : [_currentTarget]);
   }
 
   void _fitBounds(List<LatLng> points) {
@@ -551,7 +579,8 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
       'status': 'working',
       'workStartedAt': FieldValue.serverTimestamp(),
       'currentDropIndex': 0,
-      if (photo != null) ...DeliveryPhotoService.takenFields(DeliveryPhotoKind.pickup),
+      if (photo != null)
+        ...DeliveryPhotoService.takenFields(DeliveryPhotoKind.pickup),
     });
     if (photo != null) _uploadDeliveryPhoto(photo, DeliveryPhotoKind.pickup);
   }
@@ -564,7 +593,9 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
     if (!mounted) return;
     setState(() => _photoBusy = false);
     if (deliveryPhotosRequired && photo == null) return;
-    final photoFields = photo == null ? null : DeliveryPhotoService.takenFields(kind);
+    final photoFields = photo == null
+        ? null
+        : DeliveryPhotoService.takenFields(kind);
     if (_isLastStop) {
       await _targetRef.update({
         'status': 'task_complete',
@@ -605,11 +636,15 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
   void _openInvoice() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    showInvoiceSheet(
+    final sheet = showInvoiceSheet(
       context,
       invoiceId: InvoiceService.idFor(widget.gigCollection, widget.gig.id, uid),
       viewerIsWorker: true,
     );
+    _invoiceSheet = sheet;
+    sheet.whenComplete(() {
+      if (identical(_invoiceSheet, sheet)) _invoiceSheet = null;
+    });
   }
 
   // ── Payment / rating / completion tail — same reusable chain WorkingUI
@@ -667,6 +702,9 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
         slotWorkerId: _slotWorkerId,
       );
     }
+    // Leave the invoice open until the worker closes it themselves.
+    final invoice = _invoiceSheet;
+    if (invoice != null) await invoice;
     widget.onComplete();
   }
 
@@ -760,7 +798,8 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
           Positioned.fill(
             child: _map(
               isDark,
-              bottomPadding: MediaQuery.of(context).size.height *
+              bottomPadding:
+                  MediaQuery.of(context).size.height *
                   (_sheetCollapsed ? _sheetMin : _sheetInitial),
             ),
           ),
@@ -774,6 +813,20 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
               onTap: () => Navigator.of(context).maybePop(),
             ),
           ),
+
+          // ── Re-center: shown once the worker has moved the map ─────────
+          if (!_followRoute && _useGoogleMaps)
+            Positioned(
+              top: topInset + 10,
+              right: 12,
+              child: Semantics(
+                label: 'Re-center map on route',
+                child: MapRoundButton(
+                  icon: Icons.my_location_rounded,
+                  onTap: _recenter,
+                ),
+              ),
+            ),
 
           // ── Draggable bottom sheet — drag down to reveal the full map,
           // snaps between _sheetMin (collapsed) and _sheetInitial (open).
@@ -866,7 +919,12 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
                             const SizedBox(height: 12),
                             _statusBanner(textPrimary, textSecondary),
                             const SizedBox(height: 16),
-                            _stopsCard(cardBg, cardBorder, textPrimary, textSecondary),
+                            _stopsCard(
+                              cardBg,
+                              cardBorder,
+                              textPrimary,
+                              textSecondary,
+                            ),
                             const SizedBox(height: 16),
                             _actionButton(textSecondary),
                             const SizedBox(height: 16),
@@ -928,31 +986,39 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
     }
     return Stack(
       children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(target: _pickup, zoom: 13),
-          onMapCreated: (c) {
-            _mapController = c;
-            // A live route (_routeLoaded) fits tightly to the current leg;
-            // until one loads — including while _approxOnly blocks it
-            // entirely — fit every stop instead, so the first frame is
-            // still centered above the sheet rather than sitting at the
-            // raw initialCameraPosition.
-            _fitBounds(
-              _routeLoaded
-                  ? [_workerLocation ?? _pickup, _currentTarget]
-                  : [
-                      _pickup,
-                      for (final d in _drops) LatLng(d.location.latitude, d.location.longitude),
-                    ],
-            );
+        Listener(
+          // Any touch on the map = the worker is looking around: stop
+          // auto-fitting until they tap re-center.
+          onPointerDown: (_) {
+            if (_followRoute) setState(() => _followRoute = false);
           },
-          markers: _markers,
-          polylines: _polylines,
-          myLocationEnabled: _workerLocation != null,
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          padding: EdgeInsets.only(bottom: bottomPadding),
-          style: isDark ? kDarkMapStyle : null,
+          child: GoogleMap(
+            initialCameraPosition: CameraPosition(target: _pickup, zoom: 13),
+            onMapCreated: (c) {
+              _mapController = c;
+              // A live route (_routeLoaded) fits tightly to the current leg;
+              // until one loads — including while _approxOnly blocks it
+              // entirely — fit every stop instead, so the first frame is
+              // still centered above the sheet rather than sitting at the
+              // raw initialCameraPosition.
+              _fitBounds(
+                _routeLoaded
+                    ? [_workerLocation ?? _pickup, _currentTarget]
+                    : [
+                        _pickup,
+                        for (final d in _drops)
+                          LatLng(d.location.latitude, d.location.longitude),
+                      ],
+              );
+            },
+            markers: _markers,
+            polylines: _polylines,
+            myLocationEnabled: _workerLocation != null,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            padding: EdgeInsets.only(bottom: bottomPadding),
+            style: isDark ? kDarkMapStyle : null,
+          ),
         ),
         if (!_routeLoaded && !_approxOnly)
           const Positioned(
@@ -987,7 +1053,8 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
                   gigId: widget.gig.id,
                   hostId: widget.gig.hostId,
                   gigTitle: widget.gig.title,
-                  workerName: context.read<CurrentUserProvider>().currentName ?? '',
+                  workerName:
+                      context.read<CurrentUserProvider>().currentName ?? '',
                   workerId: FirebaseAuth.instance.currentUser?.uid ?? '',
                   isDark: isDark,
                 ),
@@ -1073,7 +1140,10 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
               primary: primary,
               secondary: secondary,
               onNavigate: () => _openNavigationTo(
-                LatLng(_drops[i].location.latitude, _drops[i].location.longitude),
+                LatLng(
+                  _drops[i].location.latitude,
+                  _drops[i].location.longitude,
+                ),
               ),
             ),
           ],
@@ -1237,14 +1307,23 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
   }) {
     final near = _nearCurrentTarget;
     final enabled = !_photoBusy && near;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Enabled and disabled must read differently at a glance: solid
+        // accent + white text + arrow vs grey + dimmed text + lock.
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: kWorkerAccent.solid,
-            disabledBackgroundColor: kWorkerAccent.solid.withValues(alpha: 0.4),
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: onSurface.withValues(alpha: 0.10),
+            disabledForegroundColor: onSurface.withValues(alpha: 0.45),
             padding: const EdgeInsets.symmetric(vertical: 14),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           onPressed: enabled ? onPressed : null,
           child: _photoBusy
@@ -1256,7 +1335,19 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
                     color: Colors.white,
                   ),
                 )
-              : Text(label),
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      enabled
+                          ? Icons.arrow_forward_rounded
+                          : Icons.lock_outline_rounded,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(label),
+                  ],
+                ),
         ),
         if (!near) ...[
           const SizedBox(height: 6),
@@ -1299,7 +1390,9 @@ class _DeliveryJobScreenState extends State<DeliveryJobScreen> {
           hintColor: hintColor,
         );
       case GigStep.taskComplete:
-        return const Center(child: Text('Waiting for payment to be processed…'));
+        return const Center(
+          child: Text('Waiting for payment to be processed…'),
+        );
       case GigStep.payment:
         return const Center(child: Text('Processing payment…'));
       case GigStep.arrived:

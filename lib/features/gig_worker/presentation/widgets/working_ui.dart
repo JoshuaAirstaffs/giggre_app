@@ -208,6 +208,9 @@ class _WorkingUIState extends State<WorkingUI> {
 
   // Guard: show host rating dialog only once
   bool _ratingShown = false;
+  // Open invoice drawer, if any. Finishing the gig pops the top route, so
+  // it waits for the worker to close this first (see delivery_job_screen).
+  Future<void>? _invoiceSheet;
   // Guard: handle admin-approved cancellation only once
   bool _cancelledHandled = false;
   // Show arrival confirmation prompt when geofence triggers
@@ -760,11 +763,15 @@ class _WorkingUIState extends State<WorkingUI> {
   void _openInvoice() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    showInvoiceSheet(
+    final sheet = showInvoiceSheet(
       context,
       invoiceId: InvoiceService.idFor(widget.gigCollection, _gig.id, uid),
       viewerIsWorker: true,
     );
+    _invoiceSheet = sheet;
+    sheet.whenComplete(() {
+      if (identical(_invoiceSheet, sheet)) _invoiceSheet = null;
+    });
   }
 
   // ── Delivery proof photos (pick-up → drop-off gigs only) ──────────────────
@@ -977,6 +984,9 @@ class _WorkingUIState extends State<WorkingUI> {
         slotWorkerId: _slotWorkerId,
       );
     }
+    // Leave the invoice open until the worker closes it themselves.
+    final invoice = _invoiceSheet;
+    if (invoice != null) await invoice;
     widget.onComplete();
   }
 
