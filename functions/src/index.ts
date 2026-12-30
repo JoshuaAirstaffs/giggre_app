@@ -300,12 +300,34 @@ export const onVerificationStatusChanged = onDocumentUpdated(
     const after = event.data?.after.data();
     if (!before || !after) return;
 
+    const uid = event.params.uid;
+
+    // Vehicle review (giggre-admin's Vehicles page sets vehicle.status).
+    // The admin page also writes the in-app notifications doc, so this only
+    // sends the push. Workers saving their vehicle set it to 'pending',
+    // which is skipped. Handled here, not in its own users/{uid} trigger, so
+    // user updates don't run two functions.
+    const prevVehicle = before.vehicle?.status as string | undefined;
+    const newVehicle = after.vehicle?.status as string | undefined;
+    if (prevVehicle !== newVehicle &&
+        (newVehicle === "approved" || newVehicle === "rejected")) {
+      const ok = newVehicle === "approved";
+      const remarks = (after.vehicle?.remarks as string | undefined)?.trim();
+      await sendPushToUser(uid, {
+        title: ok ? "Vehicle Approved" : "Vehicle Not Approved",
+        body: ok
+          ? "Your vehicle has been approved. You're all set for delivery gigs."
+          : `${remarks ? `Reason: ${remarks}. ` : ""}Update it from Profile → My Vehicle to take delivery gigs again.`,
+        channelId: "vehicle_status_v1",
+        data: { type: "vehicle_status", status: newVehicle },
+      });
+    }
+
     const prevStatus = before.isVerified as string | undefined;
     const newStatus = after.isVerified as string | undefined;
     if (prevStatus === newStatus) return;
     if (newStatus !== "verified" && newStatus !== "rejected") return;
 
-    const uid = event.params.uid;
     const isApproved = newStatus === "verified";
     await sendPushToUser(uid, {
       title: isApproved ? "Verification Approved" : "Verification Rejected",

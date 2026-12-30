@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
+import 'package:giggre_app/features/vehicle/vehicle_info_screen.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -171,6 +173,7 @@ class _ProfileTabState extends State<ProfileTab> {
   Map<String, double> _weeklyByCode = {};
   int _completedGigsWorker = 0;
   List<String> _skills = [];
+  VehicleInfo? _vehicle;
 
   // Host stats
   RatingSummary _hostRating = RatingSummary.empty;
@@ -296,6 +299,7 @@ class _ProfileTabState extends State<ProfileTab> {
             _completedGigsWorker = (earningsMap['completedGigs'] as num? ?? 0)
                 .toInt();
             _skills = skillsXP.keys.toList();
+            _vehicle = VehicleInfo.fromUser(data);
 
             _hostRating = RatingSummary.fromUserData(data, RateeRole.host);
 
@@ -1020,6 +1024,17 @@ class _ProfileTabState extends State<ProfileTab> {
                             badgeColor: kGold,
                             tokens: tokens,
                             onTap: () => ToolchestSheet.show(context, _uid),
+                          ),
+                          _ActionDivider(tokens: tokens),
+                          _ActionRow(
+                            icon: Icons.two_wheeler_rounded,
+                            iconColor: kBlue,
+                            label: 'My Vehicle',
+                            // Missing or rejected → needs the worker's action.
+                            showDot: _vehicle == null ||
+                                _vehicle!.status == VehicleStatus.rejected,
+                            tokens: tokens,
+                            onTap: () => VehicleInfoScreen.push(context),
                           ),
                           _ActionDivider(tokens: tokens),
                           _ActionRow(
@@ -1900,6 +1915,7 @@ class _ActionRow extends StatelessWidget {
   final FontWeight labelWeight;
   final String? badge;
   final Color? badgeColor;
+  final bool showDot;
   final VoidCallback onTap;
   final ProfileTabTokens tokens;
 
@@ -1913,6 +1929,7 @@ class _ActionRow extends StatelessWidget {
     this.labelWeight = FontWeight.w400,
     this.badge,
     this.badgeColor,
+    this.showDot = false,
   });
 
   @override
@@ -1951,6 +1968,18 @@ class _ActionRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (showDot) ...[
+              const SizedBox(width: 6),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEF4444),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             if (badge != null) ...[
               const SizedBox(width: 6),
               Container(

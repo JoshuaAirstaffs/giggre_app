@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
 import 'package:giggre_app/core/services/unverified_limit.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -168,6 +169,14 @@ class _SavedScreenState extends State<SavedScreen> {
     if (!await guardUnverifiedLimit(context,
         amount: gig.budget, currencyCode: gig.currencyCode,
         action: LimitAction.accept)) {
+      return;
+    }
+    if (!context.mounted) return;
+    if (!await guardVehicleForGig(context,
+        gigType: gig.gigType,
+        gigId: gig.id,
+        fallback: {'requiredSkills': gig.requiredSkills, if (gig.drops.isNotEmpty) 'drops': [1]},
+        action: 'accept this delivery gig')) {
       return;
     }
     if (!mounted) return;

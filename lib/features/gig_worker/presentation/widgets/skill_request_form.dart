@@ -6,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'package:giggre_app/core/utils/gig_route.dart';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
 
 const _kCategories = [
   'Technical',
@@ -156,6 +158,15 @@ class _SkillRequestFormState extends State<SkillRequestForm> {
     if (_level == null) {
       _snack('Please select an experience level.');
       return;
+    }
+    // Delivery / courier skills need the worker's vehicle on file first.
+    if (_category == 'Delivery' ||
+        RouteGigRules.instance.isDeliverySkill(_skillNameCtrl.text)) {
+      if (!await ensureVehicleInfo(context,
+          action: 'request a delivery skill')) {
+        return;
+      }
+      if (!mounted) return;
     }
 
     setState(() {

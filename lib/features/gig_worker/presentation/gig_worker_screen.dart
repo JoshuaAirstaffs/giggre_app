@@ -1,4 +1,5 @@
 import '../../../core/widgets/scroll_to_top_button.dart';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
 import '../../../core/widgets/keep_alive.dart';
 import '../../../core/utils/location_fallback.dart';
 import '../../../core/widgets/unverified_limit_progress.dart';
@@ -1081,6 +1082,14 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
       return;
     }
     if (!mounted) return;
+    if (!await guardVehicleForGig(context,
+        gigType: gig.gigType,
+        gigId: gig.id,
+        fallback: {'requiredSkills': gig.requiredSkills, if (gig.drops.isNotEmpty) 'drops': [1]},
+        action: 'accept this delivery gig')) {
+      return;
+    }
+    if (!mounted) return;
     if (_suspendedUntil != null && DateTime.now().isBefore(_suspendedUntil!)) {
       _showSuspensionDialog();
       return;
@@ -1479,6 +1488,13 @@ class _GigWorkerScreenState extends State<GigWorkerScreen>
   }
 
   Future<void> _acceptDispatch(GigMarkerData gig) async {
+    if (!await guardVehicleForGig(context,
+        gigType: gig.gigType,
+        gigId: gig.id,
+        fallback: {'requiredSkills': gig.requiredSkills, if (gig.drops.isNotEmpty) 'drops': [1]},
+        action: 'accept this delivery gig')) {
+      return;
+    }
     if (_suspendedUntil != null && DateTime.now().isBefore(_suspendedUntil!)) {
       _showSuspensionDialog();
       return;

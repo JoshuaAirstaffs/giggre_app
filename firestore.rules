@@ -246,9 +246,20 @@ service cloud.firestore {
           resource.data.get('isVerified', 'unverified') != 'verified');
     }
 
+    // Delivery vehicle (users/{uid}.vehicle) is reviewed by admins. Any
+    // change the owner makes (first submit or edit) goes back to 'pending';
+    // only admins set 'approved' / 'rejected'.
+    function ownerVehicleChangeOk() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['vehicle']) ||
+        (request.resource.data.vehicle is map &&
+          request.resource.data.vehicle.get('status', '') == 'pending');
+    }
+
     // A new account always starts unverified (register / welcome screens).
     function ownerCreateVerificationOk() {
-      return request.resource.data.get('isVerified', 'unverified') == 'unverified';
+      return request.resource.data.get('isVerified', 'unverified') == 'unverified' &&
+        (!request.resource.data.keys().hasAny(['vehicle']) ||
+          request.resource.data.vehicle.get('status', '') == 'pending');
     }
 
     function touchesRatingAggregate() {
@@ -351,7 +362,7 @@ service cloud.firestore {
       // verification, blocks and the rest are owner/admin only.
       allow update: if isAdmin() || (
         isAuth() && !touchesRatingAggregate() && (
-          (isUser(uid) && ownerVerificationChangeOk()) ||
+          (isUser(uid) && ownerVerificationChangeOk() && ownerVehicleChangeOk()) ||
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(crossUserUserKeys())
         )

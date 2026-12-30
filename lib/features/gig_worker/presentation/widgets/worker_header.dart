@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/rating_summary.dart';
 import '../../../tutorial/widgets/tutorial_anchor.dart';
 import '../../../../core/widgets/dashboard_header_bar.dart';
+import 'worker_notifications_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Worker Header — blue gradient band
@@ -70,11 +71,7 @@ class WorkerHeader extends StatelessWidget {
         if (onNotifications != null)
           TutorialAnchor(
             id: 'workerHome.notificationsBell',
-            child: HeaderCircleButton(
-              icon: Icons.notifications_outlined,
-              tooltip: 'Notifications',
-              onTap: onNotifications,
-            ),
+            child: WorkerNotificationBell(onTap: onNotifications!),
           ),
       ],
     );

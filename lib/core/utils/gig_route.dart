@@ -57,6 +57,14 @@ const kRouteSkillKeywords = [
 bool _hasRouteKeyword(String lowerName) =>
     kRouteSkillKeywords.any(lowerName.contains);
 
+/// Narrower than [kRouteSkillKeywords]: skills where the worker carries
+/// goods on a vehicle, so they must give vehicle info (plate, type, colour,
+/// licence). Errands, personal shopping and moving help don't need one.
+const kDeliverySkillKeywords = ['deliver', 'courier', 'pasabuy'];
+
+bool _hasDeliveryKeyword(String lowerName) =>
+    kDeliverySkillKeywords.any(lowerName.contains);
+
 /// GSIN sub-categories whose task types ask for a drop-off point (Quick
 /// Gigs pick a task type, not a skill): Grocery & Errands, Moving & Delivery.
 const kRouteTaskSubcategories = {'GE', 'MD'};
@@ -67,6 +75,7 @@ class RouteGigRules {
 
   final Set<String> _skillNames = {...kRouteSkillNames};
   final Set<String> _taskTypeIds = {};
+  final Set<String> _deliveryTaskTypeIds = {};
   Future<void>? _loading;
 
   /// Loads once per app run (skills + task types); a failed load is retried
@@ -89,6 +98,7 @@ class RouteGigRules {
         ),
       ]);
       final routeSkillIds = <String>{};
+      final deliverySkillIds = <String>{};
       for (final d in res[0].docs) {
         final name = _key(d.data()['name']);
         final category = _key(d.data()['category']);
@@ -97,6 +107,7 @@ class RouteGigRules {
           _skillNames.add(name);
         }
         if (_skillNames.contains(name)) routeSkillIds.add(d.id);
+        if (_hasDeliveryKeyword(name)) deliverySkillIds.add(d.id);
       }
       for (final d in res[1].docs) {
         final sub = (d.data()['subcategoryId'] ?? '').toString().toUpperCase();
@@ -105,6 +116,11 @@ class RouteGigRules {
             ids is List && ids.any((id) => routeSkillIds.contains(id.toString()));
         if (kRouteTaskSubcategories.contains(sub) || linksRouteSkill) {
           _taskTypeIds.add(d.id);
+        }
+        final linksDeliverySkill = ids is List &&
+            ids.any((id) => deliverySkillIds.contains(id.toString()));
+        if (linksDeliverySkill || _hasDeliveryKeyword(_key(d.data()['name']))) {
+          _deliveryTaskTypeIds.add(d.id);
         }
       }
     } catch (_) {
@@ -118,6 +134,37 @@ class RouteGigRules {
     if (skill == null) return false;
     final k = _key(skill);
     return k.isNotEmpty && (_skillNames.contains(k) || _hasRouteKeyword(k));
+  }
+
+  /// A delivery / courier skill — the worker needs vehicle info on file.
+  bool isDeliverySkill(String? skill) {
+    if (skill == null) return false;
+    final k = _key(skill.replaceFirst(RegExp(r'^other:\s*', caseSensitive: false), ''));
+    return k.isNotEmpty && _hasDeliveryKeyword(k);
+  }
+
+  /// A Quick Gig task type that is a delivery (linked to a delivery skill,
+  /// or named like one). Needs [ensureLoaded] to have finished.
+  bool isDeliveryTaskType(String? taskTypeId) =>
+      taskTypeId != null && _deliveryTaskTypeIds.contains(taskTypeId);
+
+  /// Whether taking this gig needs the worker's vehicle info: multi-stop
+  /// delivery gigs always, other gigs when their skill / task type is a
+  /// delivery one.
+  Future<bool> gigNeedsVehicle(Map<String, dynamic>? gig) async {
+    if (gig == null) return false;
+    final drops = gig['drops'];
+    if (drops is List && drops.isNotEmpty) return true;
+    await ensureLoaded();
+    final skills = gig['requiredSkills'];
+    if (skills is List && skills.any((s) => isDeliverySkill(s?.toString()))) {
+      return true;
+    }
+    if (isDeliverySkill(gig['skillRequired']?.toString()) ||
+        isDeliverySkill(gig['skill']?.toString())) {
+      return true;
+    }
+    return isDeliveryTaskType(gig['taskTypeId']?.toString());
   }
 
   bool isRouteTaskType(String? taskTypeId) {

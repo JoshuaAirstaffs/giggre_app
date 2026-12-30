@@ -13,6 +13,7 @@ import 'package:giggre_app/features/gig_points/presentation/gig_points_screen.da
 import 'package:giggre_app/features/gig_worker/presentation/verification_screen.dart';
 import 'package:giggre_app/features/gig_worker/presentation/widgets/toolchest_sheet.dart';
 import 'package:giggre_app/features/group_chat/group_chat_screen.dart';
+import 'package:giggre_app/features/vehicle/vehicle_info_screen.dart';
 import 'package:giggre_app/screens/chat/chat.dart';
 import '../services/currency_service.dart';
 import '../services/push_notification_service.dart';
@@ -449,6 +450,16 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     await androidPlugin?.createNotificationChannel(
       const AndroidNotificationChannel(
+        'vehicle_status_v1',
+        'Vehicle Status',
+        description:
+            'Notifications when an admin approves or rejects your vehicle',
+        importance: Importance.max,
+        sound: gigSound,
+      ),
+    );
+    await androidPlugin?.createNotificationChannel(
+      const AndroidNotificationChannel(
         'skill_request_status_v1',
         'Skill Request Status',
         description:
@@ -609,6 +620,13 @@ class CurrentUserProvider extends ChangeNotifier with WidgetsBindingObserver {
           context,
           MaterialPageRoute(builder: (_) => const VerificationScreen()),
         );
+      });
+      return;
+    }
+
+    if (data['type'] == 'vehicle_status') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        VehicleInfoScreen.push(context);
       });
       return;
     }

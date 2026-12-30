@@ -9,6 +9,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../services/delete_acc_service.dart';
 import '../../chat/searchable_switch.dart';
 import '../../home/presentation/blocked_users_screen.dart';
+import 'widgets/device_checklist.dart';
 import 'widgets/worker_widgets.dart';
 
 class WorkerSettingsScreen extends StatefulWidget {
@@ -150,6 +151,12 @@ class _WorkerSettingsScreenState extends State<WorkerSettingsScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 const SizedBox(height: 8),
+
+                // ── Phone setup ───────────────────────────────────
+                const SectionLabel('PHONE SETUP'),
+                const SizedBox(height: 8),
+                const DeviceChecklist(),
+                const SizedBox(height: 24),
 
                 // ── Appearance ────────────────────────────────────
                 const SectionLabel('APPEARANCE'),

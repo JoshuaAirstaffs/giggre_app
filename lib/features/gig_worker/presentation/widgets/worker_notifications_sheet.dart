@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:giggre_app/core/widgets/dashboard_header_bar.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/skeleton.dart';
@@ -46,6 +48,7 @@ class _WorkerNotificationsSheetState
   @override
   void initState() {
     super.initState();
+    WorkerNotifSeen.markSeen();
     _listenGigs();
     _ticker = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted) setState(() {});
@@ -117,6 +120,7 @@ class _WorkerNotificationsSheetState
     _acctNotifSub = _db
         .collection('notifications')
         .where('userId', isEqualTo: _uid)
+        .orderBy('createdAt', descending: true)
         .limit(20)
         .snapshots()
         .listen((snap) {
@@ -337,6 +341,16 @@ class _WorkerNotificationsSheetState
         } else if (requestStatus == 'pending') {
           type = _ActivityType.verificationSubmitted;
           title = 'Skill Request Pending';
+        }
+      } else if (category == 'delivery_vehicle') {
+        // Written by giggre-admin's Vehicles page.
+        final status = notif['vehicle_status'] as String? ?? '';
+        if (status == 'approved') {
+          type = _ActivityType.verificationApproved;
+          title = 'Vehicle Approved';
+        } else if (status == 'rejected') {
+          type = _ActivityType.verificationRejected;
+          title = 'Vehicle Not Approved';
         }
       } else {
         type = _ActivityType.accountNotification;
@@ -683,6 +697,96 @@ class _ActivityTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+//  Unread dot for the worker bell
+// ─────────────────────────────────────────────────────────────────────────────
+/// When this device last opened [WorkerNotificationsSheet], per account.
+/// Workers can't write to notifications docs (admin-only in the rules), so
+/// "read" is tracked locally instead of with a read flag.
+class WorkerNotifSeen {
+  static final seenAtMs = ValueNotifier<int?>(null);
+  static String? _loadedFor;
+
+  static String _key(String uid) => 'worker_notif_seen_$uid';
+
+  static Future<void> load(String uid) async {
+    if (_loadedFor == uid) return;
+    _loadedFor = uid;
+    final prefs = await SharedPreferences.getInstance();
+    seenAtMs.value = prefs.getInt(_key(uid)) ?? 0;
+  }
+
+  static Future<void> markSeen() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _loadedFor = uid;
+    seenAtMs.value = now;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_key(uid), now);
+  }
+}
+
+/// The worker header's bell, with a red dot while there's an account
+/// notification (vehicle / verification / skill decisions, admin notices)
+/// newer than the last time the sheet was opened. Same 24-hour window as the
+/// sheet's account list, so the dot never points at something it won't show.
+class WorkerNotificationBell extends StatefulWidget {
+  final VoidCallback onTap;
+  const WorkerNotificationBell({super.key, required this.onTap});
+
+  @override
+  State<WorkerNotificationBell> createState() => _WorkerNotificationBellState();
+}
+
+class _WorkerNotificationBellState extends State<WorkerNotificationBell> {
+  StreamSubscription? _sub;
+  int _newestMs = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    WorkerNotifSeen.load(uid);
+    _sub = FirebaseFirestore.instance
+        .collection('notifications')
+        .where('userId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .snapshots()
+        .listen((snap) {
+      final ts = snap.docs.isEmpty
+          ? null
+          : snap.docs.first.data()['createdAt'] as Timestamp?;
+      if (mounted) setState(() => _newestMs = ts?.millisecondsSinceEpoch ?? 0);
+    }, onError: (e) => debugPrint('[WorkerNotificationBell] $e'));
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int?>(
+      valueListenable: WorkerNotifSeen.seenAtMs,
+      builder: (context, seenAt, _) {
+        final recent = DateTime.now().millisecondsSinceEpoch - _newestMs <
+            const Duration(hours: 24).inMilliseconds;
+        final unread = seenAt != null && recent && _newestMs > seenAt;
+        return HeaderCircleButton(
+          icon: Icons.notifications_outlined,
+          tooltip: 'Notifications',
+          showDot: unread,
+          onTap: widget.onTap,
+        );
+      },
     );
   }
 }

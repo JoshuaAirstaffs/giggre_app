@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
 import 'dart:convert';
 import 'package:giggre_app/core/widgets/application_sent_modal.dart';
 import 'package:giggre_app/core/widgets/withdraw_application_modal.dart';
@@ -565,6 +566,14 @@ Future<void> applyToOpenGig(
   if (!await guardUnverifiedLimit(context,
       amount: gig.budget, currencyCode: gig.currencyCode,
         action: LimitAction.apply)) {
+    return;
+  }
+  if (!context.mounted) return;
+  if (!await guardVehicleForGig(context,
+      gigType: gig.gigType,
+      gigId: gig.id,
+      fallback: {'requiredSkills': gig.requiredSkills, if (gig.drops.isNotEmpty) 'drops': [1]},
+      action: 'apply for this delivery gig')) {
     return;
   }
   if (!context.mounted) return;

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:giggre_app/features/vehicle/vehicle_info.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -2220,6 +2222,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
                     gigId: widget.gigId,
                     workerId: workerId,
                     workerName: resolvedWorkerName,
+                    gig: _data,
                   ),
                 ],
               ],
@@ -3213,6 +3216,7 @@ class _GigDetailSheetState extends State<GigDetailSheet> {
               gigId: widget.gigId,
               workerId: workerId,
               workerName: resolvedWorkerName,
+              gig: _data,
             ),
             const SizedBox(height: 16),
           ],
@@ -4415,11 +4419,15 @@ class _WorkerProfileCard extends StatefulWidget {
   final String workerId;
   final String workerName;
 
+  /// The gig doc — on delivery gigs the card also shows the worker's vehicle.
+  final Map<String, dynamic>? gig;
+
   const _WorkerProfileCard({
     super.key,
     required this.gigId,
     required this.workerId,
     required this.workerName,
+    this.gig,
   });
 
   @override
@@ -4431,6 +4439,7 @@ class _WorkerProfileCardState extends State<_WorkerProfileCard> {
   RatingSummary _summary = RatingSummary.empty;
   int _completedGigs = 0;
   String _isVerified = 'unverified';
+  VehicleInfo? _vehicle;
   bool _loading = true;
 
   @override
@@ -4455,8 +4464,12 @@ class _WorkerProfileCardState extends State<_WorkerProfileCard> {
             .doc(widget.workerId)
             .get(),
         _fetchWorkerCompletedCount(widget.workerId),
+        RouteGigRules.instance
+            .gigNeedsVehicle(widget.gig)
+            .catchError((_) => false),
       ]);
       if (!mounted) return;
+      final showVehicle = results[2] as bool;
       final userSnap = results[0] as DocumentSnapshot<Map<String, dynamic>>;
       final completed = results[1] as int;
       final data = userSnap.data();
@@ -4465,12 +4478,80 @@ class _WorkerProfileCardState extends State<_WorkerProfileCard> {
         _summary = RatingSummary.fromUserData(data, RateeRole.worker);
         _completedGigs = completed;
         _isVerified = data?['isVerified'] as String? ?? 'unverified';
+        _vehicle = showVehicle ? VehicleInfo.fromUser(data) : null;
         _loading = false;
       });
     } catch (e) {
       debugPrint('[WorkerProfileCard] load error: $e');
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  // "Red Honda Click · ABC 1234" with the vehicle icon — tap for the photo.
+  Widget _vehicleLine(BuildContext context, VehicleInfo v, bool isDark) {
+    final line = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(v.type.icon, size: 13, color: activeGigTextMuted(isDark)),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            v.summary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: activeGigTextPrimary(isDark),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        if (v.gallery.isNotEmpty) ...[
+          const SizedBox(width: 4),
+          Icon(Icons.photo_outlined, size: 13, color: kHostAccent.solid),
+        ],
+      ],
+    );
+    if (v.gallery.isEmpty) return line;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _VehicleGallery(shots: v.gallery),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+                child: Text(
+                  v.summary,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(v.type.label,
+                    style: TextStyle(color: kSub, fontSize: 13)),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      child: line,
+    );
   }
 
   @override
@@ -4517,6 +4598,10 @@ class _WorkerProfileCardState extends State<_WorkerProfileCard> {
                     fontSize: 10.5,
                   ),
                 ),
+              if (_vehicle != null) ...[
+                const SizedBox(height: 4),
+                _vehicleLine(context, _vehicle!, isDark),
+              ],
             ],
           ),
         ),
@@ -6256,6 +6341,84 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Swipeable vehicle shots (front / left / right / back) with the side name
+/// and a page counter.
+class _VehicleGallery extends StatefulWidget {
+  final List<(String, String)> shots;
+  const _VehicleGallery({required this.shots});
+
+  @override
+  State<_VehicleGallery> createState() => _VehicleGalleryState();
+}
+
+class _VehicleGalleryState extends State<_VehicleGallery> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final shots = widget.shots;
+    return SizedBox(
+      height: 260,
+      child: Stack(
+        children: [
+          PageView.builder(
+            itemCount: shots.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) => CachedNetworkImage(
+              imageUrl: shots[i].$2,
+              fit: BoxFit.cover,
+              width: double.infinity,
+            ),
+          ),
+          Positioned(
+            left: 10,
+            top: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                shots.length > 1
+                    ? '${shots[_page].$1} · ${_page + 1}/${shots.length}'
+                    : shots[_page].$1,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          if (shots.length > 1)
+            Positioned(
+              bottom: 10,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < shots.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _page ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: Colors.white
+                            .withValues(alpha: i == _page ? 0.95 : 0.55),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
